@@ -1,0 +1,174 @@
+// Main game module
+
+import { CONFIG } from './config.js';
+import { World } from './world.js';
+import { Player } from './player.js';
+import { Wolves } from './wolves.js';
+import { Renderer } from './render.js';
+import { Input } from './input.js';
+import { AudioSystem } from './audio.js';
+import { setupShot } from './shots.js';
+
+class Game {
+  constructor() {
+    this.canvas = document.getElementById('game');
+    this.renderer = new Renderer(this.canvas);
+    this.input = new Input(this.canvas);
+    this.audio = new AudioSystem();
+    
+    this.world = null;
+    this.player = null;
+    this.wolves = null;
+    
+    this.time = 0; // 0-1 through day/night cycle
+    this.frameCount = 0;
+    this.lastTime = 0;
+    this.running = true;
+    
+    this.setupFromURL();
+    this.init();
+    this.resize();
+    this.animate(0);
+    
+    window.addEventListener('resize', () => this.resize());
+  }
+  
+  setupFromURL() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const shotName = urlParams.get('shot');
+    const seed = parseInt(urlParams.get('seed')) || CONFIG.SEED;
+    
+    if (shotName) {
+      // Setup for screenshot
+      const { world, player, wolves, time } = setupShot(shotName, seed);
+      this.world = world;
+      this.player = player;
+      this.wolves = wolves;
+      this.time = time;
+      this.renderer.gameState = 'playing';
+      this.renderer.snapCamera(player);
+    } else {
+      // Normal game setup
+      this.world = new World();
+      this.player = new Player();
+      this.wolves = new Wolves();
+      this.time = 0.25; // Start at midday
+    }
+  }
+  
+  init() {
+    this.renderer.resize();
+    
+    // Start game on space press
+    window.addEventListener('keydown', (e) => {
+      if (e.key === ' ' && this.renderer.gameState === 'title') {
+        this.renderer.gameState = 'playing';
+      }
+    });
+  }
+  
+  resize() {
+    this.renderer.resize();
+  }
+  
+  animate(timestamp) {
+    if (!this.lastTime) this.lastTime = timestamp;
+    const deltaTime = timestamp - this.lastTime;
+    this.lastTime = timestamp;
+    
+    if (this.running) {
+      this.update(deltaTime);
+      this.render();
+    }
+    
+    requestAnimationFrame((ts) => this.animate(ts));
+  }
+  
+  update(deltaTime) {
+    if (this.renderer.gameState !== 'playing') return;
+    
+    // Update time (90 second day/night cycle)
+    this.time += deltaTime / (90000); // 90 seconds at 60 FPS = 5400 frames
+    if (this.time >= 1) this.time = 0;
+    
+    // Update input
+    this.input.update();
+    
+    // Update world
+    this.world.update();
+    
+    // Update wolves
+    const timeOfDay = this.renderer.getTimeOfDay(this.time);
+    const isNight = timeOfDay.phase === 'night';
+    this.wolves.update(this.player, this.world, isNight, this.time);
+    
+    // Update player
+    this.player.update(this.input, this.world, this.wolves.wolves);
+    
+    // Handle player actions
+    if (this.input.isKeyJustPressed('e') || (this.input.mouse.down && this.frameCount % 10 === 0)) {
+      if (this.player.gather(this.world)) {
+        this.audio.play('gather');
+      }
+    }
+    
+    if (this.input.isKeyJustPressed(' ')) {
+      if (this.player.attack(this.wolves.wolves)) {
+        this.audio.play('attack');
+      }
+    }
+    
+    if (this.input.isKeyJustPressed('1')) {
+      if (this.player.craft('CAMPFIRE', this.world)) {
+        this.audio.play('craft');
+      }
+    }
+    
+    if (this.input.isKeyJustPressed('2')) {
+      if (this.player.craft('TORCH', this.world)) {
+        this.audio.play('craft');
+      }
+    }
+    
+    if (this.input.isKeyJustPressed('3')) {
+      if (this.player.craft('WALL', this.world)) {
+        this.audio.play('craft');
+      }
+    }
+    
+    if (this.input.isKeyJustPressed('r')) {
+      this.player.reset();
+      this.world = new World();
+      this.wolves = new Wolves();
+      this.time = 0.25;
+      this.renderer.gameState = 'playing';
+    }
+    
+    if (this.input.isKeyJustPressed('i')) {
+      this.renderer.showControls = !this.renderer.showControls;
+    }
+    
+    // Update camera
+    this.renderer.updateCamera(this.player);
+    
+    // Play night ambient sounds occasionally
+    if (isNight && Math.random() < 0.01) {
+      this.audio.playNightAmbient();
+    }
+    
+    this.frameCount++;
+  }
+  
+  render() {
+    this.renderer.drawWorld(this.world, this.time, this.wolves);
+    this.renderer.drawPlayer(this.player);
+    
+    // Draw wolves from the wolves instance
+    this.renderer.drawHUD(this.player, this.time, this.wolves);
+  }
+}
+
+// Start the game when the page loads
+window.addEventListener('load', () => {
+  new Game();
+});
