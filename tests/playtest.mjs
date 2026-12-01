@@ -169,9 +169,10 @@ check('wolf closes on a dying fire from outside its shrunken light', Math.hypot(
 const ann = new Announcer();
 ann.push('first'); ann.push('second');
 check('announcements are delivered in order', ann.next() === 'first' && ann.next() === 'second' && ann.next() === null);
-const annCap = new Announcer();
-for (let i = 0; i < 6; i++) annCap.push('m' + i);
-check('announcement backlog is capped, oldest dropped', annCap.size === 3 && annCap.next() === 'm3');
+const annMany = new Announcer();
+for (let i = 0; i < 6; i++) annMany.push('m' + i);
+check('a burst of simultaneous announcements is kept in full and in order',
+  annMany.size === 6 && annMany.next() === 'm0' && annMany.next() === 'm1' && annMany.next() === 'm2' && annMany.next() === 'm3' && annMany.next() === 'm4' && annMany.next() === 'm5' && annMany.next() === null);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
