@@ -12,9 +12,10 @@ export const CONFIG = {
   
   // Day/Night cycle (90 seconds total)
   DAY_LENGTH: 5400, // frames at 60 FPS
-  DAY_DURATION: 0.4, // portion of cycle that is day
-  DAWN_DURATION: 0.1, // portion of cycle that is dawn/dusk
-  NIGHT_DURATION: 0.5, // portion of cycle that is night
+  DAY_DURATION: 0.35, // portion of cycle that is day
+  DUSK_DURATION: 0.075, // portion of cycle that is dusk
+  NIGHT_DURATION: 0.45, // portion of cycle that is night
+  DAWN_DURATION: 0.125, // portion of cycle that is dawn
   
   // Colors
   DAY_SKY: '#87CEEB',

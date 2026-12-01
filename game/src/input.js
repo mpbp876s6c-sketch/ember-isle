@@ -38,7 +38,7 @@ export class Input {
       e.preventDefault();
     });
     
-    this.canvas.addEventListener('mouseup', () => {
+    window.addEventListener('mouseup', () => {
       this.mouse.down = false;
     });
     

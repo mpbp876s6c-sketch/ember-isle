@@ -18,20 +18,30 @@ export class Player {
     };
     this.carriedTorch = null;
     this.attackCooldown = 0;
+    this.eatCooldown = 0;
+    this.facing = 'down';
     this.isDead = false;
   }
   
-  update(input, world, wolves) {
+  update(input, world, wolves, isNight) {
     if (this.isDead) return;
     
     // Movement
     this.vx = 0;
     this.vy = 0;
     
-    if (input.keys.w || input.keys.ArrowUp) this.vy = -CONFIG.PLAYER_SPEED;
-    if (input.keys.s || input.keys.ArrowDown) this.vy = CONFIG.PLAYER_SPEED;
-    if (input.keys.a || input.keys.ArrowLeft) this.vx = -CONFIG.PLAYER_SPEED;
-    if (input.keys.d || input.keys.ArrowRight) this.vx = CONFIG.PLAYER_SPEED;
+    if (input.keys.w || input.keys.arrowup) this.vy = -CONFIG.PLAYER_SPEED;
+    if (input.keys.s || input.keys.arrowdown) this.vy = CONFIG.PLAYER_SPEED;
+    if (input.keys.a || input.keys.arrowleft) this.vx = -CONFIG.PLAYER_SPEED;
+    if (input.keys.d || input.keys.arrowright) this.vx = CONFIG.PLAYER_SPEED;
+
+    if (this.vx !== 0 || this.vy !== 0) {
+      if (Math.abs(this.vx) > Math.abs(this.vy)) {
+        this.facing = this.vx > 0 ? 'right' : 'left';
+      } else {
+        this.facing = this.vy > 0 ? 'down' : 'up';
+      }
+    }
     
     // Normalize diagonal movement
     if (this.vx !== 0 && this.vy !== 0) {
@@ -88,8 +98,11 @@ export class Player {
     if (this.attackCooldown > 0) {
       this.attackCooldown--;
     }
+    if (this.eatCooldown > 0) {
+      this.eatCooldown--;
+    }
     
-    for (const wolf of wolves) {
+    for (const wolf of isNight ? wolves : []) {
       const dx = wolf.x - this.x;
       const dy = wolf.y - this.y;
       const distance = Math.sqrt(dx * dx + dy * dy);
@@ -108,11 +121,18 @@ export class Player {
       this.isDead = true;
     }
     
-    // Eat berries
-    if (input.keys.q && this.inventory.berries > 0) {
-      this.inventory.berries--;
-      this.hunger = Math.min(CONFIG.MAX_HUNGER, this.hunger + CONFIG.BERRY_HEAL);
+    if (this.carriedTorch && this.carriedTorch.fuel <= 0) {
+      this.carriedTorch = null;
     }
+  }
+
+  eatBerry() {
+    if (this.eatCooldown > 0 || this.inventory.berries <= 0 || this.isDead) return false;
+    this.inventory.berries--;
+    this.hunger = Math.min(CONFIG.MAX_HUNGER, this.hunger + 25);
+    this.health = Math.min(CONFIG.MAX_HEALTH, this.health + 5);
+    this.eatCooldown = 15;
+    return true;
   }
   
   gather(world) {
@@ -150,10 +170,26 @@ export class Player {
       this.inventory.stone -= (costs.stone || 0);
       this.inventory.fibre -= (costs.fibre || 0);
       
-      // Create item
+      const directions = {
+        up: { x: 0, y: -1 },
+        down: { x: 0, y: 1 },
+        left: { x: -1, y: 0 },
+        right: { x: 1, y: 0 }
+      };
+      const direction = directions[this.facing];
+      let placementDistance = 56;
+      let placementX = this.x + direction.x * placementDistance;
+      let placementY = this.y + direction.y * placementDistance;
+      const overlapsPlayer = (size) => Math.hypot(placementX - this.x, placementY - this.y) < CONFIG.PLAYER_SIZE / 2 + size / 2;
+
       switch (type) {
         case 'CAMPFIRE':
-          world.addCampfire(this.x, this.y);
+          while (overlapsPlayer(CONFIG.CAMPFIRE_SIZE)) {
+            placementDistance += 8;
+            placementX = this.x + direction.x * placementDistance;
+            placementY = this.y + direction.y * placementDistance;
+          }
+          world.addCampfire(placementX, placementY);
           break;
         case 'TORCH':
           const torch = {
@@ -166,7 +202,12 @@ export class Player {
           this.carriedTorch = torch;
           break;
         case 'WALL':
-          world.addWall(this.x, this.y);
+          while (overlapsPlayer(CONFIG.TILE_SIZE)) {
+            placementDistance += 8;
+            placementX = this.x + direction.x * placementDistance;
+            placementY = this.y + direction.y * placementDistance;
+          }
+          world.addWall(placementX, placementY);
           break;
       }
       return true;
@@ -196,6 +237,9 @@ export class Player {
     this.hunger = CONFIG.MAX_HUNGER;
     this.inventory = { wood: 0, stone: 0, berries: 0, fibre: 0 };
     this.carriedTorch = null;
+    this.attackCooldown = 0;
+    this.eatCooldown = 0;
+    this.facing = 'down';
     this.isDead = false;
   }
 }

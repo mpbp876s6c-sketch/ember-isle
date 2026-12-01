@@ -38,12 +38,12 @@ export class Renderer {
   getTimeOfDay(time) {
     if (time < CONFIG.DAY_DURATION) {
       return { phase: 'day', blend: time / CONFIG.DAY_DURATION };
-    } else if (time < CONFIG.DAY_DURATION + CONFIG.DAWN_DURATION) {
-      return { phase: 'dusk', blend: (time - CONFIG.DAY_DURATION) / CONFIG.DAWN_DURATION };
-    } else if (time < CONFIG.DAY_DURATION + CONFIG.DAWN_DURATION + CONFIG.NIGHT_DURATION) {
-      return { phase: 'night', blend: (time - CONFIG.DAY_DURATION - CONFIG.DAWN_DURATION) / CONFIG.NIGHT_DURATION };
+    } else if (time < CONFIG.DAY_DURATION + CONFIG.DUSK_DURATION) {
+      return { phase: 'dusk', blend: (time - CONFIG.DAY_DURATION) / CONFIG.DUSK_DURATION };
+    } else if (time < CONFIG.DAY_DURATION + CONFIG.DUSK_DURATION + CONFIG.NIGHT_DURATION) {
+      return { phase: 'night', blend: (time - CONFIG.DAY_DURATION - CONFIG.DUSK_DURATION) / CONFIG.NIGHT_DURATION };
     } else {
-      return { phase: 'dawn', blend: (time - CONFIG.DAY_DURATION - CONFIG.DAWN_DURATION - CONFIG.NIGHT_DURATION) / CONFIG.DAWN_DURATION };
+      return { phase: 'dawn', blend: (time - CONFIG.DAY_DURATION - CONFIG.DUSK_DURATION - CONFIG.NIGHT_DURATION) / CONFIG.DAWN_DURATION };
     }
   }
   
@@ -54,7 +54,9 @@ export class Renderer {
       case 'dusk':
         return this.blendColors(CONFIG.DAY_SKY, CONFIG.DUSK_SKY, timeOfDay.blend);
       case 'night':
-        return this.blendColors(CONFIG.DUSK_SKY, CONFIG.NIGHT_SKY, timeOfDay.blend);
+        return timeOfDay.blend < 0.2
+          ? this.blendColors(CONFIG.DUSK_SKY, CONFIG.NIGHT_SKY, timeOfDay.blend / 0.2)
+          : CONFIG.NIGHT_SKY;
       case 'dawn':
         return this.blendColors(CONFIG.NIGHT_SKY, CONFIG.DAWN_SKY, timeOfDay.blend);
     }
@@ -340,7 +342,6 @@ export class Renderer {
       this.ctx.font = '24px monospace';
       this.ctx.fillText('Press R to restart', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 20);
       this.ctx.textAlign = 'left';
-      this.gameState = 'gameover';
     }
     
     if (this.gameState === 'title') {

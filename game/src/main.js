@@ -23,6 +23,10 @@ class Game {
     this.time = 0; // 0-1 through day/night cycle
     this.frameCount = 0;
     this.lastTime = 0;
+    this.accumulator = 0;
+    this.fixedStep = 1000 / 60;
+    this.daysSurvived = 0;
+    this.nightsTarget = 3;
     this.running = true;
     
     this.setupFromURL();
@@ -36,7 +40,8 @@ class Game {
   setupFromURL() {
     const urlParams = new URLSearchParams(window.location.search);
     const shotName = urlParams.get('shot');
-    const seed = parseInt(urlParams.get('seed')) || CONFIG.SEED;
+    const parsed = parseInt(urlParams.get('seed'));
+    const seed = Number.isNaN(parsed) ? CONFIG.SEED : parsed;
     
     if (shotName) {
       // Setup for screenshot
@@ -77,7 +82,16 @@ class Game {
     this.lastTime = timestamp;
     
     if (this.running) {
-      this.update(deltaTime);
+      this.accumulator += deltaTime;
+      let steps = 0;
+      while (this.accumulator >= this.fixedStep && steps < 5) {
+        this.update(this.fixedStep);
+        this.accumulator -= this.fixedStep;
+        steps++;
+      }
+      if (steps === 5 && this.accumulator >= this.fixedStep) {
+        this.accumulator %= this.fixedStep;
+      }
       this.render();
     }
     
@@ -85,25 +99,40 @@ class Game {
   }
   
   update(deltaTime) {
-    if (this.renderer.gameState !== 'playing') return;
+    if (this.input.isKeyJustPressed('r')) {
+      this.resetRun();
+      this.input.update();
+      return;
+    }
+
+    if (this.renderer.gameState !== 'playing') {
+      this.input.update();
+      return;
+    }
     
     // Update time (90 second day/night cycle)
+    const previousPhase = this.renderer.getTimeOfDay(this.time).phase;
     this.time += deltaTime / (90000); // 90 seconds at 60 FPS = 5400 frames
-    if (this.time >= 1) this.time = 0;
-    
-    // Update input
-    this.input.update();
+    if (this.time >= 1) this.time %= 1;
+    const timeOfDay = this.renderer.getTimeOfDay(this.time);
+    if (previousPhase === 'night' && timeOfDay.phase === 'dawn') {
+      this.daysSurvived++;
+      if (this.daysSurvived >= this.nightsTarget) {
+        this.renderer.gameState = 'victory';
+        this.input.update();
+        return;
+      }
+    }
     
     // Update world
     this.world.update();
     
     // Update wolves
-    const timeOfDay = this.renderer.getTimeOfDay(this.time);
     const isNight = timeOfDay.phase === 'night';
     this.wolves.update(this.player, this.world, isNight, this.time);
     
     // Update player
-    this.player.update(this.input, this.world, this.wolves.wolves);
+    this.player.update(this.input, this.world, this.wolves.wolves, isNight);
     
     // Handle player actions
     if (this.input.isKeyJustPressed('e') || (this.input.mouse.down && this.frameCount % 10 === 0)) {
@@ -136,12 +165,10 @@ class Game {
       }
     }
     
-    if (this.input.isKeyJustPressed('r')) {
-      this.player.reset();
-      this.world = new World();
-      this.wolves = new Wolves();
-      this.time = 0.25;
-      this.renderer.gameState = 'playing';
+    if (this.input.isKeyJustPressed('q')) {
+      if (this.player.eatBerry()) {
+        this.audio.play('eat');
+      }
     }
     
     if (this.input.isKeyJustPressed('i')) {
@@ -155,8 +182,23 @@ class Game {
     if (isNight && Math.random() < 0.01) {
       this.audio.playNightAmbient();
     }
+
+    if (this.player.isDead) {
+      this.renderer.gameState = 'gameover';
+    }
     
     this.frameCount++;
+    this.input.update();
+  }
+
+  resetRun() {
+    this.player.reset();
+    this.world = new World();
+    this.wolves = new Wolves();
+    this.time = 0.25;
+    this.frameCount = 0;
+    this.daysSurvived = 0;
+    this.renderer.gameState = 'playing';
   }
   
   render() {

@@ -106,6 +106,7 @@ export class World {
   getResourceAt(x, y, radius = CONFIG.PLAYER_SIZE) {
     for (let i = 0; i < this.resources.length; i++) {
       const resource = this.resources[i];
+      if (resource.resources <= 0) continue;
       const dx = resource.x - x;
       const dy = resource.y - y;
       const distance = Math.sqrt(dx * dx + dy * dy);
@@ -122,7 +123,12 @@ export class World {
     resource.resources--;
     
     if (resource.resources <= 0) {
-      this.resources.splice(index, 1);
+      if (resource.type === 'bush') {
+        resource.resources = 0;
+        resource.regrow = 2400;
+      } else {
+        this.resources.splice(index, 1);
+      }
       return resource.type;
     }
     return resource.type;
@@ -149,6 +155,13 @@ export class World {
   }
   
   update() {
+    for (const resource of this.resources) {
+      if (resource.type === 'bush' && resource.resources === 0 && resource.regrow > 0) {
+        resource.regrow--;
+        if (resource.regrow === 0) resource.resources = 2;
+      }
+    }
+
     // Update campfire fuel
     for (const campfire of this.campfires) {
       if (campfire.fuel > 0) {
@@ -159,7 +172,7 @@ export class World {
     // Update torch fuel
     for (let i = this.torches.length - 1; i >= 0; i--) {
       const torch = this.torches[i];
-      if (!torch.carried && torch.fuel > 0) {
+      if (torch.fuel > 0) {
         torch.fuel--;
       }
       if (torch.fuel <= 0) {
