@@ -41,9 +41,9 @@ export function setupShot(shotName, seed) {
       world.addTorch(dayCampX - 58, dayCampY + 38);
       world.addTorch(dayCampX + 62, dayCampY - 30);
       world.addTrap(dayCampX + 30, dayCampY + 150);
-      world.addTrap(dayCampX - 120, dayCampY + 120);
+      world.addTrap(dayCampX - 210, dayCampY + 90);
       player.x = dayCampX + 46; player.y = dayCampY + 40; player.facing = 'down';
-      stageWolf(dayCampX + 400, dayCampY - 120, Math.atan2(120, -400));
+      stageWolf(dayCampX + 350, dayCampY - 90, Math.atan2(90, -350));
       return { world, player, wolves, time: 0.18 };
       
     case 'craft':
@@ -83,7 +83,7 @@ export function setupShot(shotName, seed) {
       world.torches[world.torches.length - 1].fuel = 300;
       player.x = dawnCampX; player.y = dawnCampY; player.facing = 'right';
       player.health = 70; player.hunger = 39;
-      stageWolf(player.x + 380, player.y + 220, Math.atan2(220, 380));
+      stageWolf(player.x + 330, player.y + 190, Math.atan2(220, 380));
       return { world, player, wolves, time: 0.93 };
       
     default:

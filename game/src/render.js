@@ -37,10 +37,18 @@ export class Renderer {
     return{phase:'dawn',blend:(t-CONFIG.DAY_DURATION-CONFIG.DUSK_DURATION-CONFIG.NIGHT_DURATION)/CONFIG.DAWN_DURATION};
   }
   shadow(x,y,rx,ry=rx*.38) {
-    this.ctx.fillStyle='rgba(0,0,0,.16)';
+    this.ctx.save();
+    this.ctx.translate(x, y + ry * .7);
+    this.ctx.scale(rx, ry);
+    const gradient = this.ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, 'rgba(0,0,0,0.20)');
+    gradient.addColorStop(.58, 'rgba(0,0,0,0.12)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    this.ctx.fillStyle = gradient;
     this.ctx.beginPath();
-    this.ctx.ellipse(x,y+ry*.7,rx,ry,0,0,Math.PI*2);
+    this.ctx.arc(0, 0, 1, 0, Math.PI * 2);
     this.ctx.fill();
+    this.ctx.restore();
   }
   vary(x, y, salt) {
     const h = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453;
@@ -56,15 +64,21 @@ export class Renderer {
     this.ctx.fill();
     this.ctx.stroke();
   }
-  flame(x, y, r) {
-    const gradient = this.ctx.createRadialGradient(x, y, 1, x, y, r);
-    gradient.addColorStop(0, '#FFF176');
-    gradient.addColorStop(.45, '#FFB300');
-    gradient.addColorStop(1, 'rgba(255,82,0,0)');
-    this.ctx.fillStyle = gradient;
-    this.ctx.beginPath();
-    this.ctx.arc(x, y, r, 0, Math.PI * 2);
-    this.ctx.fill();
+  flame(x, y, r, tipOffset = 0, midHeightScale = 1, coreScale = 1) {
+    const drawLayer = (scale, fill, heightScale = 1) => {
+      const size = r * scale;
+      const height = size * heightScale;
+      this.ctx.fillStyle = fill;
+      this.ctx.beginPath();
+      this.ctx.moveTo(x - size * .42, y);
+      this.ctx.bezierCurveTo(x - size * .40, y - height * .55, x - size * .12, y - height * .95, x + tipOffset * scale, y - height * 1.25);
+      this.ctx.bezierCurveTo(x + size * .12, y - height * .95, x + size * .40, y - height * .55, x + size * .42, y);
+      this.ctx.closePath();
+      this.ctx.fill();
+    };
+    drawLayer(1, '#FF7A21');
+    drawLayer(.62, '#FFB300', midHeightScale);
+    drawLayer(.34 * coreScale, '#FFFBE0');
   }
 
   drawWorld(world, time, wolves) {
@@ -119,16 +133,78 @@ export class Renderer {
     this.ctx.beginPath();
     this.ctx.arc(center, center, radius, 0, Math.PI * 2);
     this.ctx.fill();
+    const grassLight = this.ctx.createRadialGradient(center - radius * .28, center - radius * .28, 0, center, center, radius);
+    grassLight.addColorStop(0, 'rgba(255,255,230,0.05)');
+    grassLight.addColorStop(1, 'rgba(0,40,16,0.07)');
+    this.ctx.fillStyle = grassLight;
+    this.ctx.beginPath();
+    this.ctx.arc(center, center, radius, 0, Math.PI * 2);
+    this.ctx.fill();
     this.ctx.strokeStyle = 'rgba(10,60,30,0.35)';
     this.ctx.lineWidth = 3;
     this.ctx.stroke();
-    for (const patch of (world.patches || [])) {
-      this.ctx.fillStyle = patch.tone === 0 ? 'rgba(0,64,24,0.05)' : 'rgba(255,255,214,0.028)';
+    const grassPatches = (world.patches || []).filter((patch, index) => this.vary(patch.x, patch.y, 300 + index) < .75);
+    for (let i = 0; i < grassPatches.length; i++) {
+      const patch = grassPatches[i];
+      const patchRadius = patch.r * (.9 + this.vary(patch.x, patch.y, 320 + i) * .25);
+      const patchHeight = patchRadius * (.48 + this.vary(patch.x, patch.y, 340 + i) * .26);
+      const patchAngle = (this.vary(patch.x, patch.y, 360 + i) - .5) * .7;
+      const patchAlpha = .05 + this.vary(patch.x, patch.y, 380 + i) * .04;
+      const patchColor = patch.tone === 0
+        ? `rgba(0,64,24,${patchAlpha})`
+        : `rgba(255,255,214,${patchAlpha})`;
+      const patchGradient = this.ctx.createRadialGradient(patch.x, patch.y, 0, patch.x, patch.y, patchRadius);
+      patchGradient.addColorStop(0, patchColor);
+      patchGradient.addColorStop(.58, patchColor);
+      patchGradient.addColorStop(1, 'rgba(0,0,0,0)');
+      this.ctx.fillStyle = patchGradient;
       this.ctx.beginPath();
-      this.ctx.ellipse(patch.x, patch.y, patch.r, patch.r * 0.62, 0, 0, Math.PI * 2);
+      this.ctx.ellipse(patch.x, patch.y, patchRadius, patchHeight, patchAngle, 0, Math.PI * 2);
       this.ctx.fill();
     }
-    this.drawDecorations(world.decorations || []);
+    this.drawDecorations(world.decorations || [], world.campfires || []);
+    const cellSize = 120;
+    const minCell = Math.floor((center - radius) / cellSize);
+    const maxCell = Math.ceil((center + radius) / cellSize);
+    this.ctx.lineWidth = 1.4;
+    for (let cellY = minCell; cellY <= maxCell; cellY++) {
+      for (let cellX = minCell; cellX <= maxCell; cellX++) {
+        const wx = (cellX + .5) * cellSize;
+        const wy = (cellY + .5) * cellSize;
+        if (Math.hypot(wx - center, wy - center) > radius - 18) continue;
+        const choice = this.vary(cellX, cellY, 500);
+        if (choice >= .53) continue;
+        const ax = wx + (this.vary(cellX, cellY, 501) - .5) * 48;
+        const ay = wy + (this.vary(cellX, cellY, 502) - .5) * 48;
+        if (Math.hypot(ax - center, ay - center) > radius - 8) continue;
+        const campDistance = Math.min(...(world.campfires || []).map(campfire => Math.hypot(ax - campfire.x, ay - campfire.y)), Infinity);
+        if (campDistance < 112 && this.vary(cellX, cellY, 504) < .72) continue;
+        const tuftScale = campDistance < 160 ? .58 : .82 + this.vary(cellX, cellY, 505) * .36;
+        const tuftTone = this.vary(cellX, cellY, 506);
+        this.ctx.strokeStyle = tuftTone < .5 ? 'rgba(23,113,58,0.38)' : 'rgba(43,143,77,0.42)';
+        if (choice < .42) {
+          if (this.vary(cellX, cellY, 503) < .55) {
+            for (const offset of [-3, 0, 3]) {
+              this.ctx.beginPath();
+              this.ctx.moveTo(ax, ay + 2);
+              this.ctx.quadraticCurveTo(ax + offset * .35, ay - 3 * tuftScale, ax + offset, ay - 6 * tuftScale + Math.abs(offset) * .25);
+              this.ctx.stroke();
+            }
+          } else {
+            this.ctx.fillStyle = 'rgba(225,224,164,0.30)';
+            this.ctx.fillRect(ax - 3, ay, 1.5, 1.5);
+            this.ctx.fillRect(ax + 3, ay - 2, 1.5, 1.5);
+          }
+        } else {
+          for (const offset of [-5, -2.5, 0, 2.5, 5]) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(ax, ay + 3);
+            this.ctx.quadraticCurveTo(ax + offset * .35, ay - 4 * tuftScale, ax + offset, ay - 9 * tuftScale + Math.abs(offset) * .3);
+            this.ctx.stroke();
+          }
+        }
+      }
+    }
     for (const resource of world.resources) this.drawResource(resource);
     for (const wall of world.walls) this.drawWall(wall);
     for (const trap of world.traps || []) this.drawTrap(trap);
@@ -141,21 +217,28 @@ export class Renderer {
     }
     this.ctx.restore();
   }
-  drawDecorations(decorations) {
-    for (const decoration of decorations) {
+  drawDecorations(decorations, campfires = []) {
+    for (let decorationIndex = 0; decorationIndex < decorations.length; decorationIndex++) {
+      const decoration = decorations[decorationIndex];
       if (decoration.type === 'tuft') {
+        const campDistance = Math.min(...campfires.map(campfire => Math.hypot(decoration.x - campfire.x, decoration.y - campfire.y)), Infinity);
+        if (campDistance < 105 && this.vary(decoration.x, decoration.y, 410 + decorationIndex) < .68) continue;
         const offsets = [-.6, -.3, 0, .3, .6];
+        const heightScale = (campDistance < 150 ? .64 : 1) * (.88 + this.vary(decoration.x, decoration.y, 420 + decorationIndex) * .24);
+        const toneShift = this.vary(decoration.x, decoration.y, 430 + decorationIndex);
         this.ctx.lineWidth = 1.8;
         for (let i = 0; i < offsets.length; i++) {
           const offset = offsets[i];
-          this.ctx.strokeStyle = i % 2 ? '#2FBF6B' : '#1E9B52';
+          this.ctx.strokeStyle = i % 2
+            ? (toneShift < .5 ? '#2AAD62' : '#38C974')
+            : (toneShift < .5 ? '#188B49' : '#249F57');
           this.ctx.beginPath();
           this.ctx.moveTo(decoration.x, decoration.y + 2);
           this.ctx.quadraticCurveTo(
             decoration.x + offset * decoration.size * .4,
-            decoration.y - decoration.size * .55,
+            decoration.y - decoration.size * .55 * heightScale,
             decoration.x + offset * decoration.size,
-            decoration.y - decoration.size * (.95 - Math.abs(offset) * .35)
+            decoration.y - decoration.size * (.95 - Math.abs(offset) * .35) * heightScale
           );
           this.ctx.stroke();
         }
@@ -264,12 +347,18 @@ export class Renderer {
       }
       const widths = [0.60, 0.46, 0.31];
       const colors = ['#146636', '#177245', '#1E8A4C'];
+      const lightColors = ['#2B8A4E', '#32965A', '#48AB68'];
+      const darkColors = ['#0D4927', '#105333', '#156638'];
       for (let i = 0; i < 3; i++) {
         const layerBase = baseY - s * 0.20 - i * s * 0.26 * hVar;
         const apexY = layerBase - s * 0.36 * hVar;
         const halfW = s * widths[i] * wVar;
-        this.ctx.fillStyle = colors[i];
-        this.ctx.strokeStyle = '#0B3D22';
+        const canopyGradient = this.ctx.createLinearGradient(resource.x - halfW, apexY, resource.x + halfW, layerBase);
+        canopyGradient.addColorStop(0, lightColors[i]);
+        canopyGradient.addColorStop(.48, colors[i]);
+        canopyGradient.addColorStop(1, darkColors[i]);
+        this.ctx.fillStyle = canopyGradient;
+        this.ctx.strokeStyle = '#0B4427';
         this.ctx.lineWidth = 2;
         this.ctx.beginPath();
         this.ctx.moveTo(resource.x - halfW, layerBase);
@@ -292,6 +381,20 @@ export class Renderer {
         this.ctx.moveTo(resource.x - halfW * .88, layerBase - s * .03);
         this.ctx.quadraticCurveTo(resource.x - halfW * .28, layerBase - s * .10, resource.x, apexY + s * .03);
         this.ctx.stroke();
+        for (let n = 0; n < 5; n++) {
+          const needleX = resource.x - halfW * .72 + halfW * 1.44 * ((n + .5) / 5)
+            + (this.vary(resource.x, resource.y, 140 + i * 10 + n) - .5) * halfW * .12;
+          const needleY = layerBase + (this.vary(resource.x, resource.y, 170 + i * 10 + n) - .5) * s * .025;
+          const needleLength = s * (.035 + this.vary(resource.x, resource.y, 200 + i * 10 + n) * .025);
+          this.ctx.strokeStyle = n % 2 ? 'rgba(89,184,105,0.72)' : 'rgba(7,70,35,0.72)';
+          this.ctx.lineWidth = 1;
+          for (const angle of [-.55, 0, .55]) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(needleX, needleY);
+            this.ctx.lineTo(needleX + Math.sin(angle) * needleLength, needleY + Math.cos(angle) * needleLength);
+            this.ctx.stroke();
+          }
+        }
       }
     } else if (resource.type === 'rock') {
       const s = resource.size;
@@ -311,7 +414,7 @@ export class Renderer {
       this.ctx.closePath();
       this.ctx.fill();
       this.ctx.stroke();
-      this.ctx.fillStyle = 'rgba(196,208,208,0.55)';
+      this.ctx.fillStyle = 'rgba(213,224,224,0.68)';
       this.ctx.beginPath();
       points.forEach(([px, py], index) => {
         const qx = cx + (px - cx) * .55 - s * .08;
@@ -319,6 +422,19 @@ export class Renderer {
         if (index) this.ctx.lineTo(qx, qy);
         else this.ctx.moveTo(qx, qy);
       });
+      this.ctx.closePath();
+      this.ctx.fill();
+      let topIndex = 0;
+      let lowerRightIndex = 0;
+      for (let i = 1; i < points.length; i++) {
+        if (points[i][1] < points[topIndex][1]) topIndex = i;
+        if (points[i][0] + points[i][1] > points[lowerRightIndex][0] + points[lowerRightIndex][1]) lowerRightIndex = i;
+      }
+      this.ctx.fillStyle = 'rgba(38,45,46,0.18)';
+      this.ctx.beginPath();
+      this.ctx.moveTo(cx, cy - s * .03);
+      this.ctx.lineTo(points[lowerRightIndex]?.[0] ?? cx + s * .3, points[lowerRightIndex]?.[1] ?? cy + s * .2);
+      this.ctx.lineTo(cx + s * .08, cy + s * .18);
       this.ctx.closePath();
       this.ctx.fill();
       const lowest = points.map((point, index) => ({ point, index }))
@@ -330,12 +446,6 @@ export class Renderer {
       this.ctx.lineTo(cx, cy + s * .04);
       this.ctx.closePath();
       this.ctx.fill();
-      let topIndex = 0;
-      let lowerRightIndex = 0;
-      for (let i = 1; i < points.length; i++) {
-        if (points[i][1] < points[topIndex][1]) topIndex = i;
-        if (points[i][0] + points[i][1] > points[lowerRightIndex][0] + points[lowerRightIndex][1]) lowerRightIndex = i;
-      }
       this.ctx.strokeStyle = '#E3E9E9';
       this.ctx.lineWidth = 2;
       this.ctx.beginPath();
@@ -349,6 +459,19 @@ export class Renderer {
       this.ctx.moveTo(cx, cy);
       this.ctx.lineTo(cx + (points[lowerRightIndex][0] - cx) * .6, cy + (points[lowerRightIndex][1] - cy) * .6);
       this.ctx.stroke();
+      this.ctx.strokeStyle = 'rgba(40,44,46,0.55)';
+      this.ctx.lineWidth = 1;
+      const crackCount = 1 + (this.vary(cx, cy, 230) < .5 ? 0 : 1);
+      for (let i = 0; i < crackCount; i++) {
+        const startX = cx - s * (.18 - i * .08);
+        const startY = cy - s * (.09 - i * .05);
+        const bend = (this.vary(cx, cy, 231 + i) - .5) * s * .12;
+        this.ctx.beginPath();
+        this.ctx.moveTo(startX, startY);
+        this.ctx.lineTo(cx + bend, cy - s * .01);
+        this.ctx.lineTo(cx + s * (.12 + i * .05), cy + s * (.08 + i * .03));
+        this.ctx.stroke();
+      }
     } else {
       const s = resource.size;
       const cx = resource.x;
@@ -357,12 +480,17 @@ export class Renderer {
       const renderedBlobs = [];
       for (let i = 0; i < blobs.length; i++) {
         const [dx, dy, radius] = blobs[i];
-        const bx = cx + dx * s + (this.vary(cx, cy, 30 + i) - .5) * s * .05;
-        const by = cy + dy * s + (this.vary(cx, cy, 35 + i) - .5) * s * .04;
-        const r = radius * s;
+        const bx = cx + dx * s * 1.417 + (this.vary(cx, cy, 30 + i) - .5) * s * .05;
+        const by = cy + dy * s * 1.417 + (this.vary(cx, cy, 35 + i) - .5) * s * .04;
+        const r = radius * s * 1.417;
         renderedBlobs.push([bx, by, r]);
-        this.ctx.fillStyle = i < 3 ? '#1C6334' : '#35984F';
-        this.ctx.strokeStyle = '#123F21';
+        const blobColor = i < 3 ? '#1C6334' : '#43A85C';
+        const foliageGradient = this.ctx.createRadialGradient(bx - r * .35, by - r * .35, r * .06, bx, by, r);
+        foliageGradient.addColorStop(0, i < 3 ? '#3B8C55' : '#70C47F');
+        foliageGradient.addColorStop(.5, blobColor);
+        foliageGradient.addColorStop(1, i < 3 ? '#154A28' : '#328A48');
+        this.ctx.fillStyle = foliageGradient;
+        this.ctx.strokeStyle = '#174A29';
         this.ctx.lineWidth = 2;
         this.ctx.beginPath();
         this.ctx.arc(bx, by, r, 0, Math.PI * 2);
@@ -376,17 +504,17 @@ export class Renderer {
         this.ctx.ellipse(bx - r * .35, by - r * .35, r * .42, r * .26, -.35, 0, Math.PI * 2);
         this.ctx.fill();
       }
-      for (let i = 0; i < 8; i++) {
-        const bx = cx + (this.vary(cx, cy, 40 + i) - .5) * s * .60;
-        const by = cy + (this.vary(cx, cy, 50 + i) - .5) * s * .32;
-        const br = Math.max(3.0, s * .088);
-        this.ctx.fillStyle = i % 2 ? '#D81B60' : '#C62828';
+      for (let i = 0; i < 11; i++) {
+        const bx = cx + (this.vary(cx, cy, 40 + i) - .5) * s * .69;
+        const by = cy + (this.vary(cx, cy, 50 + i) - .5) * s * .37;
+        const br = Math.max(3.96, s * .1152);
+        this.ctx.fillStyle = i % 2 ? '#E51C4B' : '#D71932';
         this.ctx.beginPath();
         this.ctx.arc(bx, by, br, 0, Math.PI * 2);
         this.ctx.fill();
         this.ctx.fillStyle = 'rgba(255,255,255,0.8)';
         this.ctx.beginPath();
-        this.ctx.arc(bx - br * .35, by - br * .35, br * .38, 0, Math.PI * 2);
+        this.ctx.arc(bx - br * .35, by - br * .35, 1, 0, Math.PI * 2);
         this.ctx.fill();
       }
     }
@@ -418,7 +546,8 @@ export class Renderer {
         const gx = plankX + plankWidth * grainOffset;
         this.ctx.beginPath();
         this.ctx.moveTo(gx, y + 11);
-        this.ctx.quadraticCurveTo(gx + (grainOffset < .5 ? 1 : -1), wall.y, gx, y + wall.size - 3);
+        this.ctx.quadraticCurveTo(gx + (grainOffset < .5 ? 2.2 : -2.2), y + wall.size * .35, gx - (grainOffset < .5 ? 1.2 : -1.2), y + wall.size * .58);
+        this.ctx.quadraticCurveTo(gx + (grainOffset < .5 ? 1 : -1), y + wall.size * .78, gx, y + wall.size - 3);
         this.ctx.stroke();
       }
       this.ctx.fillStyle = '#2E2019';
@@ -426,6 +555,9 @@ export class Renderer {
         this.ctx.beginPath();
         this.ctx.arc(plankX + plankWidth / 2, nailY, 1.2, 0, Math.PI * 2);
         this.ctx.fill();
+        this.ctx.fillStyle = 'rgba(255,238,210,0.72)';
+        this.ctx.fillRect(plankX + plankWidth / 2 - 1, nailY - 1, 1, 1);
+        this.ctx.fillStyle = '#2E2019';
       }
     }
     this.ctx.fillStyle = '#5D4935';
@@ -490,15 +622,21 @@ export class Renderer {
     if (campfire.fuel > 0) {
       size = (24 + 4.5 * Math.sin(this.frame * .31 + campfire.x))
         * (.6 + .4 * Math.min(1, campfire.fuel / CONFIG.CAMPFIRE_FUEL_TIME));
-      const gradient = this.ctx.createRadialGradient(x, y - 8, 1, x, y - 8, size * 1.55);
-      gradient.addColorStop(0, '#FFF59D');
-      gradient.addColorStop(.35, 'rgba(255,213,79,0.85)');
-      gradient.addColorStop(.72, 'rgba(255,122,33,0.45)');
-      gradient.addColorStop(1, 'rgba(255,69,0,0)');
-      this.ctx.fillStyle = gradient;
-      this.ctx.beginPath();
-      this.ctx.arc(x, y - 8, size * 1.55, 0, Math.PI * 2);
-      this.ctx.fill();
+      const glowRadius = size * 1.55;
+      for (const [scale, inner, outer] of [
+        [1, 'rgba(255,122,33,0.20)', 'rgba(255,69,0,0)'],
+        [.68, 'rgba(255,190,55,0.28)', 'rgba(255,122,33,0)'],
+        [.38, 'rgba(255,245,157,0.42)', 'rgba(255,213,79,0)']
+      ]) {
+        const gradient = this.ctx.createRadialGradient(x, y - 8, 0, x, y - 8, glowRadius * scale);
+        gradient.addColorStop(0, inner);
+        gradient.addColorStop(.72, inner.replace(/0\.[0-9]+\)/, '0.08)'));
+        gradient.addColorStop(1, outer);
+        this.ctx.fillStyle = gradient;
+        this.ctx.beginPath();
+        this.ctx.arc(x, y - 8, glowRadius * scale, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
     }
     for (let i = 0; i < 8; i++) {
       const angle = i * Math.PI / 4 + .2;
@@ -582,20 +720,7 @@ export class Renderer {
       return;
     }
     const tipOffset = Math.sin(this.frame * .4 + campfire.x) * 1.5;
-    const drawFlameBody = (scale, fill) => {
-      const flameSize = size * scale;
-      const tipX = x + tipOffset * scale;
-      this.ctx.fillStyle = fill;
-      this.ctx.beginPath();
-      this.ctx.moveTo(x - flameSize * .42, y + 2);
-      this.ctx.bezierCurveTo(x - flameSize * .40, y - flameSize * .55, x - flameSize * .12, y - flameSize * .95, tipX, y - flameSize * 1.25);
-      this.ctx.bezierCurveTo(x + flameSize * .12, y - flameSize * .95, x + flameSize * .40, y - flameSize * .55, x + flameSize * .42, y + 2);
-      this.ctx.closePath();
-      this.ctx.fill();
-    };
-    drawFlameBody(1, '#FF7A21');
-    drawFlameBody(.62, '#FFB300');
-    drawFlameBody(.34, '#FFF59D');
+    this.flame(x, y + 2, size, tipOffset, 1.15, 1.08);
   }
   drawTorch(x,y,fuel) {
     if(fuel<=0)return;
@@ -627,15 +752,16 @@ export class Renderer {
       this.ctx.lineTo(x+3,y+wrapY+1);
       this.ctx.stroke();
     }
-    this.flame(x, y - 30, 12);
-    this.ctx.fillStyle='rgba(255,179,0,0.55)';
-    this.ctx.beginPath();
-    this.ctx.ellipse(x,y-31,5.5,9.5,0,0,Math.PI*2);
-    this.ctx.fill();
-    this.ctx.fillStyle='#FFF59D';
-    this.ctx.beginPath();
-    this.ctx.ellipse(x,y-31,3.4,7,0,0,Math.PI*2);
-    this.ctx.fill();
+    for (const [scale, alpha] of [[1, .12], [.68, .18], [.38, .25]]) {
+      const glow = this.ctx.createRadialGradient(x, y - 30, 0, x, y - 30, 12 * scale);
+      glow.addColorStop(0, `rgba(255,190,70,${alpha})`);
+      glow.addColorStop(1, 'rgba(255,90,0,0)');
+      this.ctx.fillStyle = glow;
+      this.ctx.beginPath();
+      this.ctx.arc(x, y - 30, 12 * scale, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
+    this.flame(x, y - 20, 12);
     this.ctx.lineCap='butt';
   }
   drawWolf(wolf) {
@@ -836,6 +962,8 @@ export class Renderer {
     this.ctx.fill();
     this.ctx.fillStyle = '#5D4037';
     this.ctx.fillRect(px - 11, py + 2.5, 22, 3.5);
+    this.ctx.fillStyle = '#E8C77A';
+    this.ctx.fillRect(px - 1.5, py + 2.8, 3, 2.8);
     if (!back) {
       const pouchX = px - sx * 11 - 3;
       this.ctx.fillStyle = '#8D6E63';
@@ -910,6 +1038,13 @@ export class Renderer {
     this.ctx.beginPath();
     this.ctx.arc(px - sx * 4, py - 21, 6.5, .9, 4.6);
     this.ctx.fill();
+    this.ctx.fillStyle = 'rgba(92,12,8,0.28)';
+    this.ctx.beginPath();
+    this.ctx.moveTo(px + 2, py - 8);
+    this.ctx.arc(px, py - 17, 13.5, .05 * Math.PI, .52 * Math.PI);
+    this.ctx.lineTo(px + 2, py - 8);
+    this.ctx.closePath();
+    this.ctx.fill();
 
     if (!back) {
       const faceX = px + (profile ? sx * 2.5 : .5);
@@ -962,15 +1097,18 @@ export class Renderer {
 
     if (player.carriedTorch) {
       drawArm(px + sx * 9, py - 3, px + sx * 17, py - 13);
-      this.flame(px + sx * 26, py - 42, 13);
-      this.ctx.fillStyle = 'rgba(255,179,0,0.55)';
-      this.ctx.beginPath();
-      this.ctx.ellipse(px + sx * 26, py - 43, 5.2, 8.5, 0, 0, Math.PI * 2);
-      this.ctx.fill();
-      this.ctx.fillStyle = '#FFF59D';
-      this.ctx.beginPath();
-      this.ctx.ellipse(px + sx * 26, py - 43, 3.4, 6, 0, 0, Math.PI * 2);
-      this.ctx.fill();
+      const flameX = px + sx * 26;
+      const flameY = py - 42;
+      for (const [scale, alpha] of [[1, .12], [.68, .18], [.38, .25]]) {
+        const glow = this.ctx.createRadialGradient(flameX, flameY, 0, flameX, flameY, 13 * scale);
+        glow.addColorStop(0, `rgba(255,190,70,${alpha})`);
+        glow.addColorStop(1, 'rgba(255,90,0,0)');
+        this.ctx.fillStyle = glow;
+        this.ctx.beginPath();
+        this.ctx.arc(flameX, flameY, 13 * scale, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
+      this.flame(flameX, py - 34, 13);
     }
     this.ctx.strokeStyle = 'rgba(255,190,120,0.40)';
     this.ctx.lineWidth = 2;
