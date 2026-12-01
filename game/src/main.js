@@ -33,6 +33,8 @@ class Game {
     this.statusEl = document.getElementById('status');
     this.lastPhase = null;
     this.lastState = null;
+    this.pendingAnnouncement = null;
+    this.starvingWarned = false;
     
     this.setupFromURL();
     this.init();
@@ -142,42 +144,58 @@ class Game {
     this.wolves.update(this.player, this.world, isNight, this.time);
     
     // Update player
+    const healthBefore = this.player.health;
     this.player.update(this.input, this.world, this.wolves.wolves, isNight);
+    if (healthBefore - this.player.health >= CONFIG.WOLF_DAMAGE) {
+      this.announce(`A wolf bit you. ${this.vitalsText()}.`);
+    }
+    if (this.player.hunger <= 0 && !this.starvingWarned) {
+      this.starvingWarned = true;
+      this.announce('You are starving. Press Q to eat a berry.');
+    } else if (this.player.hunger > 20) {
+      this.starvingWarned = false;
+    }
     
     // Handle player actions
     if (this.input.isKeyJustPressed('e') || (this.input.mouse.down && this.frameCount % 10 === 0)) {
       if (this.player.gather(this.world)) {
         this.audio.play('gather');
+        this.announce(`Gathered. ${this.inventoryText()}.`);
       }
     }
     
     if (this.input.isKeyJustPressed(' ')) {
       if (this.player.attack(this.wolves.wolves)) {
         this.audio.play('attack');
+        this.announce('You drove off a wolf.');
       }
     }
     
     if (this.input.isKeyJustPressed('1')) {
       if (this.player.craft('CAMPFIRE', this.world)) {
         this.audio.play('craft');
+        this.announce(`Built a campfire. ${this.inventoryText()}.`);
       }
     }
     
     if (this.input.isKeyJustPressed('2')) {
       if (this.player.craft('TORCH', this.world)) {
         this.audio.play('craft');
+        this.announce(`Crafted a torch. ${this.inventoryText()}.`);
       }
     }
     
     if (this.input.isKeyJustPressed('3')) {
       if (this.player.craft('WALL', this.world)) {
         this.audio.play('craft');
+        this.announce(`Built a wall. ${this.inventoryText()}.`);
       }
     }
     
     if (this.input.isKeyJustPressed('q')) {
       if (this.player.eatBerry()) {
         this.audio.play('eat');
+        this.announce(`Ate a berry. ${this.vitalsText()}.`);
       }
     }
     
@@ -210,7 +228,22 @@ class Game {
     this.frameCount = 0;
     this.nextAmbientStep = 0;
     this.daysSurvived = 0;
+    this.starvingWarned = false;
     this.renderer.gameState = 'playing';
+    this.announce('New run started. Day 1. Health and hunger full.');
+  }
+
+  announce(message) {
+    this.pendingAnnouncement = message;
+  }
+
+  vitalsText() {
+    return `Health ${Math.round(this.player.health)}, hunger ${Math.round(this.player.hunger)}`;
+  }
+
+  inventoryText() {
+    const inv = this.player.inventory;
+    return `Wood ${inv.wood}, stone ${inv.stone}, berries ${inv.berries}, fibre ${inv.fibre}`;
   }
   
   render() {
@@ -221,7 +254,10 @@ class Game {
 
     const phase = this.renderer.getTimeOfDay(this.time).phase;
     const state = this.renderer.gameState;
-    if (phase !== this.lastPhase || state !== this.lastState) {
+    if (this.pendingAnnouncement) {
+      this.statusEl.textContent = this.pendingAnnouncement;
+      this.pendingAnnouncement = null;
+    } else if (phase !== this.lastPhase || state !== this.lastState) {
       if (state === 'title') {
         this.statusEl.textContent = 'Ember Isle. Press space to start.';
       } else if (state === 'gameover') {
@@ -230,7 +266,7 @@ class Game {
         this.statusEl.textContent = 'Victory. You survived 3 nights.';
       } else {
         const capitalizedPhase = phase[0].toUpperCase() + phase.slice(1);
-        this.statusEl.textContent = `${capitalizedPhase}, day ${this.daysSurvived + 1}`;
+        this.statusEl.textContent = `${capitalizedPhase}, day ${this.daysSurvived + 1}. ${this.vitalsText()}.`;
       }
       this.lastPhase = phase;
       this.lastState = state;

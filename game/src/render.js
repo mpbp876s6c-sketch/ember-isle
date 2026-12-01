@@ -2,17 +2,46 @@ import { CONFIG } from './config.js';
 
 export class Renderer {
   constructor(canvas) {
-    this.canvas = canvas; this.ctx = canvas.getContext('2d');
-    this.cameraX = 0; this.cameraY = 0; this.showControls = true;
-    this.gameState = 'title'; this.frame = 0;
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.cameraX = 0;
+    this.cameraY = 0;
+    this.showControls = true;
+    this.gameState = 'title';
+    this.frame = 0;
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
   }
-  resize() { this.canvas.width = this.lightCanvas.width = CONFIG.WIDTH; this.canvas.height = this.lightCanvas.height = CONFIG.HEIGHT; }
-  snapCamera(p) { this.cameraX = Math.max(0, Math.min(CONFIG.WORLD_SIZE-CONFIG.WIDTH,p.x-CONFIG.WIDTH/2)); this.cameraY = Math.max(0,Math.min(CONFIG.WORLD_SIZE-CONFIG.HEIGHT,p.y-CONFIG.HEIGHT/2)); }
-  updateCamera(p) { this.cameraX += (p.x-CONFIG.WIDTH/2-this.cameraX)*.1; this.cameraY += (p.y-CONFIG.HEIGHT/2-this.cameraY)*.1; this.cameraX=Math.max(0,Math.min(CONFIG.WORLD_SIZE-CONFIG.WIDTH,this.cameraX)); this.cameraY=Math.max(0,Math.min(CONFIG.WORLD_SIZE-CONFIG.HEIGHT,this.cameraY)); }
-  getTimeOfDay(t) { if(t<CONFIG.DAY_DURATION)return{phase:'day',blend:t/CONFIG.DAY_DURATION}; if(t<CONFIG.DAY_DURATION+CONFIG.DUSK_DURATION)return{phase:'dusk',blend:(t-CONFIG.DAY_DURATION)/CONFIG.DUSK_DURATION}; if(t<CONFIG.DAY_DURATION+CONFIG.DUSK_DURATION+CONFIG.NIGHT_DURATION)return{phase:'night',blend:(t-CONFIG.DAY_DURATION-CONFIG.DUSK_DURATION)/CONFIG.NIGHT_DURATION}; return{phase:'dawn',blend:(t-CONFIG.DAY_DURATION-CONFIG.DUSK_DURATION-CONFIG.NIGHT_DURATION)/CONFIG.DAWN_DURATION}; }
-  shadow(x,y,rx,ry=rx*.38){this.ctx.fillStyle='rgba(0,0,0,.16)';this.ctx.beginPath();this.ctx.ellipse(x,y+ry*.7,rx,ry,0,0,Math.PI*2);this.ctx.fill();}
+  resize() {
+    this.canvas.width = this.lightCanvas.width = CONFIG.WIDTH;
+    this.canvas.height = this.lightCanvas.height = CONFIG.HEIGHT;
+  }
+  snapCamera(p) {
+    this.cameraX = Math.max(0, Math.min(CONFIG.WORLD_SIZE-CONFIG.WIDTH,p.x-CONFIG.WIDTH/2));
+    this.cameraY = Math.max(0,Math.min(CONFIG.WORLD_SIZE-CONFIG.HEIGHT,p.y-CONFIG.HEIGHT/2));
+  }
+  updateCamera(p) {
+    this.cameraX += (p.x-CONFIG.WIDTH/2-this.cameraX)*.1;
+    this.cameraY += (p.y-CONFIG.HEIGHT/2-this.cameraY)*.1;
+    this.cameraX=Math.max(0,Math.min(CONFIG.WORLD_SIZE-CONFIG.WIDTH,this.cameraX));
+    this.cameraY=Math.max(0,Math.min(CONFIG.WORLD_SIZE-CONFIG.HEIGHT,this.cameraY));
+  }
+  getTimeOfDay(t) {
+    if(t<CONFIG.DAY_DURATION)return{phase:'day',blend:t/CONFIG.DAY_DURATION};
+    if(t<CONFIG.DAY_DURATION+CONFIG.DUSK_DURATION) {
+      return{phase:'dusk',blend:(t-CONFIG.DAY_DURATION)/CONFIG.DUSK_DURATION};
+    }
+    if(t<CONFIG.DAY_DURATION+CONFIG.DUSK_DURATION+CONFIG.NIGHT_DURATION) {
+      return{phase:'night',blend:(t-CONFIG.DAY_DURATION-CONFIG.DUSK_DURATION)/CONFIG.NIGHT_DURATION};
+    }
+    return{phase:'dawn',blend:(t-CONFIG.DAY_DURATION-CONFIG.DUSK_DURATION-CONFIG.NIGHT_DURATION)/CONFIG.DAWN_DURATION};
+  }
+  shadow(x,y,rx,ry=rx*.38) {
+    this.ctx.fillStyle='rgba(0,0,0,.16)';
+    this.ctx.beginPath();
+    this.ctx.ellipse(x,y+ry*.7,rx,ry,0,0,Math.PI*2);
+    this.ctx.fill();
+  }
 
   drawWorld(world, time, wolves) {
     this.frame++;
@@ -108,7 +137,10 @@ export class Renderer {
       this.ctx.stroke();
       this.ctx.fillStyle = '#AAB7B8';
       this.ctx.beginPath();
-      this.ctx.ellipse(resource.x - resource.size / 6, resource.y - resource.size / 8, resource.size / 7, resource.size / 10, -.2, 0, Math.PI * 2);
+      this.ctx.ellipse(
+        resource.x - resource.size / 6, resource.y - resource.size / 8,
+        resource.size / 7, resource.size / 10, -.2, 0, Math.PI * 2
+      );
       this.ctx.fill();
     } else {
       this.ctx.fillStyle = CONFIG.BUSH_COLOR;
@@ -122,7 +154,11 @@ export class Renderer {
       for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2;
         this.ctx.beginPath();
-        this.ctx.arc(resource.x + Math.cos(angle) * resource.size / 3, resource.y + Math.sin(angle) * resource.size / 3, 3, 0, Math.PI * 2);
+        this.ctx.arc(
+          resource.x + Math.cos(angle) * resource.size / 3,
+          resource.y + Math.sin(angle) * resource.size / 3,
+          3, 0, Math.PI * 2
+        );
         this.ctx.fill();
       }
     }
@@ -163,7 +199,8 @@ export class Renderer {
       this.ctx.stroke();
     }
     if (campfire.fuel <= 0) return;
-    const size = (18.5 + 3.5 * Math.sin(this.frame * .31 + campfire.x)) * (.6 + .4 * Math.min(1, campfire.fuel / CONFIG.CAMPFIRE_FUEL_TIME));
+    const size = (18.5 + 3.5 * Math.sin(this.frame * .31 + campfire.x))
+      * (.6 + .4 * Math.min(1, campfire.fuel / CONFIG.CAMPFIRE_FUEL_TIME));
     const gradient = this.ctx.createRadialGradient(campfire.x, campfire.y - 6, 1, campfire.x, campfire.y - 4, size);
     gradient.addColorStop(0, '#FFF59D');
     gradient.addColorStop(.35, '#FFD54F');
@@ -174,7 +211,23 @@ export class Renderer {
     this.ctx.arc(campfire.x, campfire.y - 5, size, 0, Math.PI * 2);
     this.ctx.fill();
   }
-  drawTorch(x,y,fuel){if(fuel<=0)return;this.ctx.strokeStyle='#6D4C41';this.ctx.lineWidth=5;this.ctx.beginPath();this.ctx.moveTo(x,y+11);this.ctx.lineTo(x,y-12);this.ctx.stroke();const g=this.ctx.createRadialGradient(x,y-15,1,x,y-15,13);g.addColorStop(0,'#FFF176');g.addColorStop(.45,'#FFB300');g.addColorStop(1,'rgba(255,82,0,0)');this.ctx.fillStyle=g;this.ctx.beginPath();this.ctx.arc(x,y-15,13,0,Math.PI*2);this.ctx.fill();}
+  drawTorch(x,y,fuel) {
+    if(fuel<=0)return;
+    this.ctx.strokeStyle='#6D4C41';
+    this.ctx.lineWidth=5;
+    this.ctx.beginPath();
+    this.ctx.moveTo(x,y+11);
+    this.ctx.lineTo(x,y-12);
+    this.ctx.stroke();
+    const g=this.ctx.createRadialGradient(x,y-15,1,x,y-15,13);
+    g.addColorStop(0,'#FFF176');
+    g.addColorStop(.45,'#FFB300');
+    g.addColorStop(1,'rgba(255,82,0,0)');
+    this.ctx.fillStyle=g;
+    this.ctx.beginPath();
+    this.ctx.arc(x,y-15,13,0,Math.PI*2);
+    this.ctx.fill();
+  }
   drawWolf(wolf) {
     this.shadow(wolf.x, wolf.y + 7, 24, 7);
     this.ctx.save();
@@ -329,7 +382,10 @@ export class Renderer {
     this.ctx.fillText('INVENTORY', CONFIG.WIDTH - 205, 31);
     this.ctx.font = '13px monospace';
     ['wood', 'stone', 'berries', 'fibre'].forEach((key, i) =>
-      this.ctx.fillText(`${key[0].toUpperCase() + key.slice(1)}: ${player.inventory[key]}`, CONFIG.WIDTH - 205, 53 + i * 16)
+      this.ctx.fillText(
+        `${key[0].toUpperCase() + key.slice(1)}: ${player.inventory[key]}`,
+        CONFIG.WIDTH - 205, 53 + i * 16
+      )
     );
     this.ctx.fillStyle = 'rgba(7,12,18,.82)';
     this.ctx.fillRect(10, CONFIG.HEIGHT - 48, 155, 38);
@@ -343,7 +399,10 @@ export class Renderer {
       this.ctx.fillStyle = '#FFF';
       this.ctx.font = '12px monospace';
       this.ctx.textAlign = 'center';
-      this.ctx.fillText('WASD/Arrows: Move  |  E: Gather  |  Space: Attack  |  Q: Eat Berries', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 69);
+      this.ctx.fillText(
+        'WASD/Arrows: Move  |  E: Gather  |  Space: Attack  |  Q: Eat Berries',
+        CONFIG.WIDTH / 2, CONFIG.HEIGHT - 69
+      );
       this.ctx.fillText('1: Campfire  |  2: Torch  |  3: Wall', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 48);
       this.ctx.fillText('R: Restart  |  I: Toggle Help', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 27);
       this.ctx.textAlign = 'left';
@@ -370,5 +429,16 @@ export class Renderer {
       this.ctx.textAlign = 'left';
     }
   }
-  drawEndOverlay(color,title,sub){this.ctx.fillStyle='rgba(3,7,12,.84)';this.ctx.fillRect(0,0,CONFIG.WIDTH,CONFIG.HEIGHT);this.ctx.textAlign='center';this.ctx.fillStyle=color;this.ctx.font='bold 46px monospace';this.ctx.fillText(title,CONFIG.WIDTH/2,CONFIG.HEIGHT/2-35);this.ctx.fillStyle='#FFF';this.ctx.font='24px monospace';this.ctx.fillText(sub,CONFIG.WIDTH/2,CONFIG.HEIGHT/2+25);this.ctx.textAlign='left';}
+  drawEndOverlay(color,title,sub) {
+    this.ctx.fillStyle='rgba(3,7,12,.84)';
+    this.ctx.fillRect(0,0,CONFIG.WIDTH,CONFIG.HEIGHT);
+    this.ctx.textAlign='center';
+    this.ctx.fillStyle=color;
+    this.ctx.font='bold 46px monospace';
+    this.ctx.fillText(title,CONFIG.WIDTH/2,CONFIG.HEIGHT/2-35);
+    this.ctx.fillStyle='#FFF';
+    this.ctx.font='24px monospace';
+    this.ctx.fillText(sub,CONFIG.WIDTH/2,CONFIG.HEIGHT/2+25);
+    this.ctx.textAlign='left';
+  }
 }

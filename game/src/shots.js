@@ -6,7 +6,7 @@ import { Player } from './player.js';
 import { Wolves } from './wolves.js';
 
 export function setupShot(shotName, seed) {
-  const world = new World(seed || CONFIG.SEED);
+  const world = new World(seed ?? CONFIG.SEED);
   const player = new Player();
   const wolves = new Wolves();
   
