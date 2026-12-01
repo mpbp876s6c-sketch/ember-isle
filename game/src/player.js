@@ -198,7 +198,7 @@ export class Player {
         };
 
         let nudges = 0;
-        while (!isPlacementValid() && nudges < 4) {
+        while (!isPlacementValid() && nudges < 8) {
           placementDistance += 10;
           placementX = this.x + direction.x * placementDistance;
           placementY = this.y + direction.y * placementDistance;
