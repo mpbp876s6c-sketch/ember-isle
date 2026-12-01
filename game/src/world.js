@@ -18,8 +18,10 @@ export class World {
     this.resources = [];
     this.campfires = [];
     this.walls = [];
+    this.traps = [];
     this.torches = [];
     this.decorations = [];
+    this.patches = [];
     this.generate();
   }
   
@@ -112,13 +114,24 @@ export class World {
         });
       }
     }
+
+    this.patches = Array.from({ length: 24 }, () => {
+      const angle = rand() * Math.PI * 2;
+      const radius = Math.sqrt(rand()) * islandRadius * 0.95;
+      return {
+        x: centerX + Math.cos(angle) * radius,
+        y: centerY + Math.sin(angle) * radius,
+        r: 60 + rand() * 110,
+        tone: rand() < 0.5 ? 0 : 1
+      };
+    });
   }
   
   isTooClose(x, y, minDist) {
     for (const resource of this.resources) {
       const dx = resource.x - x;
       const dy = resource.y - y;
-      if (Math.sqrt(dx * dx + dy * dy) < minDist) {
+      if (Math.hypot(dx, dy) < minDist) {
         return true;
       }
     }
@@ -131,7 +144,7 @@ export class World {
       if (resource.resources <= 0) continue;
       const dx = resource.x - x;
       const dy = resource.y - y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       
       if (distance < radius + resource.size / 2) {
         return { resource, index: i };
@@ -143,15 +156,12 @@ export class World {
   gatherResource(index) {
     const resource = this.resources[index];
     resource.resources--;
-    
     if (resource.resources <= 0) {
       if (resource.type === 'bush') {
-        resource.resources = 0;
         resource.regrow = 2400;
       } else {
         this.resources.splice(index, 1);
       }
-      return resource.type;
     }
     return resource.type;
   }
@@ -166,6 +176,10 @@ export class World {
   
   addWall(x, y) {
     this.walls.push({ x, y, size: CONFIG.TILE_SIZE });
+  }
+
+  addTrap(x, y) {
+    this.traps.push({ x, y, size: 30 });
   }
   
   addTorch(x, y) {

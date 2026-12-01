@@ -2,6 +2,11 @@
 
 import { CONFIG } from './config.js';
 
+function unit(dx, dy) {
+  const d = Math.hypot(dx, dy);
+  return d < 0.001 ? [1, 0] : [dx / d, dy / d];
+}
+
 export class Wolves {
   constructor() {
     this.wolves = [];
@@ -20,13 +25,22 @@ export class Wolves {
     for (const wolf of this.wolves) {
       this.updateWolf(wolf, player, world, isNight, timeOfDay, lightSources);
     }
+
+    if (world.traps && world.traps.length > 0) {
+      this.wolves = this.wolves.filter(wolf => {
+        const i = world.traps.findIndex(trap => Math.hypot(wolf.x - trap.x, wolf.y - trap.y) < 26);
+        if (i === -1) return true;
+        world.traps.splice(i, 1);
+        return false;
+      });
+    }
     
     // Remove wolves that are too far away during day
     if (!isNight) {
       this.wolves = this.wolves.filter(wolf => {
         const dx = wolf.x - player.x;
         const dy = wolf.y - player.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
+        const distance = Math.hypot(dx, dy);
         return distance <= 600;
       });
     }
@@ -53,16 +67,11 @@ export class Wolves {
   
   updateWolf(wolf, player, world, isNight, timeOfDay, lightSources) {
     if (!isNight) {
-      let dx = wolf.x - player.x;
-      let dy = wolf.y - player.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      if (distance < 0.001) {
-        dx = 1;
-        dy = 0;
-      }
-      const safeDistance = distance < 0.001 ? 1 : distance;
-      wolf.vx = (dx / safeDistance) * CONFIG.WOLF_SPEED;
-      wolf.vy = (dy / safeDistance) * CONFIG.WOLF_SPEED;
+      const dx = wolf.x - player.x;
+      const dy = wolf.y - player.y;
+      const [ux, uy] = unit(dx, dy);
+      wolf.vx = ux * CONFIG.WOLF_SPEED;
+      wolf.vy = uy * CONFIG.WOLF_SPEED;
       wolf.heading = Math.atan2(wolf.vy, wolf.vx);
       wolf.x += wolf.vx;
       wolf.y += wolf.vy;
@@ -80,7 +89,7 @@ export class Wolves {
     for (const light of lightSources) {
       const dx = wolf.x - light.x;
       const dy = wolf.y - light.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       const fearRadius = light.radius * (0.7 + 0.3 * light.intensity);
       
       if (distance < fearRadius) {
@@ -98,12 +107,9 @@ export class Wolves {
     
     if (scared && wolf.fleeTimer <= 0) {
       // Flee from light
-      const fleeLength = Math.sqrt(scaredDirectionX * scaredDirectionX + scaredDirectionY * scaredDirectionY);
-      const fleeX = fleeLength < 0.001 ? 1 : scaredDirectionX;
-      const fleeY = fleeLength < 0.001 ? 0 : scaredDirectionY;
-      const safeFleeLength = fleeLength < 0.001 ? 1 : fleeLength;
-      wolf.vx = (fleeX / safeFleeLength) * CONFIG.WOLF_SPEED * 1.5;
-      wolf.vy = (fleeY / safeFleeLength) * CONFIG.WOLF_SPEED * 1.5;
+      const [ux, uy] = unit(scaredDirectionX, scaredDirectionY);
+      wolf.vx = ux * CONFIG.WOLF_SPEED * 1.5;
+      wolf.vy = uy * CONFIG.WOLF_SPEED * 1.5;
       wolf.fleeTimer = 60; // Flee for 1 second
     } else if (wolf.fleeTimer > 0) {
       // Continue fleeing
@@ -117,15 +123,13 @@ export class Wolves {
       // Normal behavior: chase player or wander
       const dx = player.x - wolf.x;
       const dy = player.y - wolf.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       
       if (distance < 800) { // Chase range
         // Move toward player
-        const chaseX = distance < 0.001 ? 1 : dx;
-        const chaseY = distance < 0.001 ? 0 : dy;
-        const safeDistance = distance < 0.001 ? 1 : distance;
-        wolf.vx = (chaseX / safeDistance) * CONFIG.WOLF_SPEED;
-        wolf.vy = (chaseY / safeDistance) * CONFIG.WOLF_SPEED;
+        const [ux, uy] = unit(dx, dy);
+        wolf.vx = ux * CONFIG.WOLF_SPEED;
+        wolf.vy = uy * CONFIG.WOLF_SPEED;
         wolf.targetX = player.x;
         wolf.targetY = player.y;
       } else {
@@ -137,12 +141,9 @@ export class Wolves {
           const playerY = distance < 0.001 ? 0 : dy / distance;
           const wanderX = Math.cos(angle) + playerX;
           const wanderY = Math.sin(angle) + playerY;
-          const wanderLength = Math.sqrt(wanderX * wanderX + wanderY * wanderY);
-          const safeWanderX = wanderLength < 0.001 ? 1 : wanderX;
-          const safeWanderY = wanderLength < 0.001 ? 0 : wanderY;
-          const safeWanderLength = wanderLength < 0.001 ? 1 : wanderLength;
-          wolf.vx = (safeWanderX / safeWanderLength) * speed;
-          wolf.vy = (safeWanderY / safeWanderLength) * speed;
+          const [ux, uy] = unit(wanderX, wanderY);
+          wolf.vx = ux * speed;
+          wolf.vy = uy * speed;
           wolf.targetX = wolf.x + Math.cos(angle) * 100;
           wolf.targetY = wolf.y + Math.sin(angle) * 100;
         }
@@ -150,7 +151,7 @@ export class Wolves {
         // Check if reached target or stuck
         const targetDx = wolf.targetX - wolf.x;
         const targetDy = wolf.targetY - wolf.y;
-        const targetDistance = Math.sqrt(targetDx * targetDx + targetDy * targetDy);
+        const targetDistance = Math.hypot(targetDx, targetDy);
         
         if (targetDistance < 10) {
           wolf.vx = 0;
@@ -174,16 +175,14 @@ export class Wolves {
     for (const wall of world.walls) {
       const dx = wall.x - wolf.x;
       const dy = wall.y - wolf.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       
       if (distance < CONFIG.WOLF_SIZE / 2 + wall.size / 2) {
         // Push away from wall
         const pushStrength = 2;
-        const pushX = distance < 0.001 ? 1 : dx;
-        const pushY = distance < 0.001 ? 0 : dy;
-        const safeDistance = distance < 0.001 ? 1 : distance;
-        wolf.x -= (pushX / safeDistance) * pushStrength;
-        wolf.y -= (pushY / safeDistance) * pushStrength;
+        const [ux, uy] = unit(dx, dy);
+        wolf.x -= ux * pushStrength;
+        wolf.y -= uy * pushStrength;
       }
     }
   }

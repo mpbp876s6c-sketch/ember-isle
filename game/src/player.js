@@ -60,14 +60,14 @@ export class Player {
     for (const wall of world.walls) {
       const dx = wall.x - newX;
       const dy = wall.y - this.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       if (distance < CONFIG.PLAYER_SIZE / 2 + wall.size / 2) {
         canMoveX = false;
       }
       
       const dx2 = wall.x - this.x;
       const dy2 = wall.y - newY;
-      const distance2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+      const distance2 = Math.hypot(dx2, dy2);
       if (distance2 < CONFIG.PLAYER_SIZE / 2 + wall.size / 2) {
         canMoveY = false;
       }
@@ -96,20 +96,14 @@ export class Player {
     }
     
     // Check for wolf attacks
-    if (this.attackCooldown > 0) {
-      this.attackCooldown--;
-    }
-    if (this.swingCooldown > 0) {
-      this.swingCooldown--;
-    }
-    if (this.eatCooldown > 0) {
-      this.eatCooldown--;
+    for (const key of ['attackCooldown', 'swingCooldown', 'eatCooldown']) {
+      if (this[key] > 0) this[key]--;
     }
     
     for (const wolf of isNight ? wolves : []) {
       const dx = wolf.x - this.x;
       const dy = wolf.y - this.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       
       if (distance < CONFIG.PLAYER_SIZE / 2 + CONFIG.WOLF_SIZE / 2) {
         if (this.attackCooldown === 0) {
@@ -229,6 +223,9 @@ export class Player {
         case 'WALL':
           world.addWall(placementX, placementY);
           break;
+        case 'TRAP':
+          world.addTrap(placementX, placementY);
+          break;
       }
       return true;
     }
@@ -242,7 +239,7 @@ export class Player {
       const wolf = wolves[i];
       const dx = wolf.x - this.x;
       const dy = wolf.y - this.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       
       if (distance < CONFIG.PLAYER_SIZE + CONFIG.WOLF_SIZE) {
         wolves.splice(i, 1);

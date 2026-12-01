@@ -2,22 +2,22 @@
   "shots": [
     {
       "name": "day",
-      "description": "Daylight camp with walls and a distant wolf",
+      "description": "Daylight shore camp inside a palisade ring, a wolf watching from the trees",
       "url": "http://localhost:8080/?shot=day&seed=1"
     },
     {
       "name": "craft",
-      "description": "Dusk, camp built, torch carried",
+      "description": "Dusk at the walled camp, torch in hand, fire lit for the night",
       "url": "http://localhost:8080/?shot=craft&seed=1"
     },
     {
       "name": "night",
-      "description": "Night siege, three wolves circle the firelight",
+      "description": "Night siege: wolf eyes glow in the dark beyond the firelight",
       "url": "http://localhost:8080/?shot=night&seed=1"
     },
     {
       "name": "dawn",
-      "description": "Dawn at a shoreline camp with fading embers",
+      "description": "Dawn at the shoreline camp, embers low, a wolf slinking away",
       "url": "http://localhost:8080/?shot=dawn&seed=1"
     }
   ]

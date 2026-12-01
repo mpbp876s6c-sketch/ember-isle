@@ -17,10 +17,10 @@ export const CONFIG = {
   DAWN_DURATION: 0.125, // portion of cycle that is dawn
   
   // Colors
-  SAND_COLOR: '#F4D03F',
-  GRASS_COLOR: '#2ECC71',
-  WATER_COLOR: '#3498DB',
-  TREE_COLOR: '#27AE60',
+  SAND_COLOR: '#EDCF7E',
+  GRASS_COLOR: '#37A05E',
+  WATER_COLOR: '#2F7FB8',
+  TREE_COLOR: '#177245',
   ROCK_COLOR: '#7F8C8D',
   BUSH_COLOR: '#9B59B6',
   
@@ -57,7 +57,8 @@ export const CONFIG = {
   CRAFT_COSTS: {
     CAMPFIRE: { wood: 3, stone: 2 },
     TORCH: { wood: 1, fibre: 2 },
-    WALL: { wood: 5, stone: 3 }
+    WALL: { wood: 5, stone: 3 },
+    TRAP: { wood: 2, stone: 3 }
   },
   
   // Campfire

@@ -42,6 +42,26 @@ export class Renderer {
     this.ctx.ellipse(x,y+ry*.7,rx,ry,0,0,Math.PI*2);
     this.ctx.fill();
   }
+  panel(x, y, w, h) {
+    this.ctx.fillStyle = 'rgba(43,30,18,0.80)';
+    this.ctx.strokeStyle = '#C98A4B';
+    this.ctx.lineWidth = 2;
+    this.ctx.beginPath();
+    if (this.ctx.roundRect) this.ctx.roundRect(x, y, w, h, 10);
+    else this.ctx.rect(x, y, w, h);
+    this.ctx.fill();
+    this.ctx.stroke();
+  }
+  flame(x, y, r) {
+    const gradient = this.ctx.createRadialGradient(x, y, 1, x, y, r);
+    gradient.addColorStop(0, '#FFF176');
+    gradient.addColorStop(.45, '#FFB300');
+    gradient.addColorStop(1, 'rgba(255,82,0,0)');
+    this.ctx.fillStyle = gradient;
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, r, 0, Math.PI * 2);
+    this.ctx.fill();
+  }
 
   drawWorld(world, time, wolves) {
     this.frame++;
@@ -57,13 +77,26 @@ export class Renderer {
     this.ctx.beginPath();
     this.ctx.arc(center, center, radius * 1.08, 0, Math.PI * 2);
     this.ctx.fill();
+    this.ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    this.ctx.lineWidth = 13;
+    this.ctx.stroke();
+    this.ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+    this.ctx.lineWidth = 5;
+    this.ctx.stroke();
     this.ctx.fillStyle = CONFIG.GRASS_COLOR;
     this.ctx.beginPath();
     this.ctx.arc(center, center, radius, 0, Math.PI * 2);
     this.ctx.fill();
+    for (const patch of (world.patches || [])) {
+      this.ctx.fillStyle = patch.tone === 0 ? 'rgba(0,64,24,0.05)' : 'rgba(255,255,214,0.028)';
+      this.ctx.beginPath();
+      this.ctx.ellipse(patch.x, patch.y, patch.r, patch.r * 0.62, 0, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
     this.drawDecorations(world.decorations || []);
     for (const resource of world.resources) this.drawResource(resource);
     for (const wall of world.walls) this.drawWall(wall);
+    for (const trap of world.traps || []) this.drawTrap(trap);
     for (const campfire of world.campfires) this.drawCampfire(campfire);
     for (const torch of world.torches) {
       if (!torch.carried) this.drawTorch(torch.x, torch.y, torch.fuel);
@@ -127,6 +160,10 @@ export class Renderer {
       this.ctx.arc(resource.x, resource.y, resource.size / 2, 0, Math.PI * 2);
       this.ctx.fill();
       this.ctx.stroke();
+      this.ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      this.ctx.beginPath();
+      this.ctx.arc(resource.x - resource.size / 6, resource.y - resource.size / 6, resource.size / 4.5, 0, Math.PI * 2);
+      this.ctx.fill();
     } else if (resource.type === 'rock') {
       this.ctx.fillStyle = CONFIG.ROCK_COLOR;
       this.ctx.strokeStyle = '#596568';
@@ -181,6 +218,25 @@ export class Renderer {
     this.ctx.fillStyle = '#5D4935';
     this.ctx.fillRect(x - 3, wall.y - 5, wall.size + 6, 10);
   }
+  drawTrap(trap) {
+    this.shadow(trap.x, trap.y + 6, 16, 5);
+    this.ctx.fillStyle = '#4E342E';
+    this.ctx.beginPath();
+    this.ctx.arc(trap.x, trap.y, 13, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.fillStyle = '#B0BEC5';
+    this.ctx.strokeStyle = '#607D8B';
+    this.ctx.lineWidth = 1;
+    for (const [ox, oy] of [[-9, 3], [-4, -4], [1, 4], [6, -3], [10, 3]]) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(trap.x + ox - 3, trap.y + oy + 4);
+      this.ctx.lineTo(trap.x + ox, trap.y + oy - 6);
+      this.ctx.lineTo(trap.x + ox + 3, trap.y + oy + 4);
+      this.ctx.closePath();
+      this.ctx.fill();
+      this.ctx.stroke();
+    }
+  }
   drawCampfire(campfire) {
     this.shadow(campfire.x, campfire.y + 12, 29, 8);
     for (let i = 0; i < 6; i++) {
@@ -219,14 +275,7 @@ export class Renderer {
     this.ctx.moveTo(x,y+11);
     this.ctx.lineTo(x,y-12);
     this.ctx.stroke();
-    const g=this.ctx.createRadialGradient(x,y-15,1,x,y-15,13);
-    g.addColorStop(0,'#FFF176');
-    g.addColorStop(.45,'#FFB300');
-    g.addColorStop(1,'rgba(255,82,0,0)');
-    this.ctx.fillStyle=g;
-    this.ctx.beginPath();
-    this.ctx.arc(x,y-15,13,0,Math.PI*2);
-    this.ctx.fill();
+    this.flame(x, y - 15, 13);
   }
   drawWolf(wolf) {
     this.shadow(wolf.x, wolf.y + 7, 24, 7);
@@ -278,9 +327,16 @@ export class Renderer {
     this.ctx.beginPath();
     this.ctx.arc(player.x - dx * 5, player.y - dy * 5, 14, -1, 1);
     this.ctx.stroke();
+    this.ctx.fillStyle = '#8D6E63';
+    this.ctx.strokeStyle = '#5D4037';
+    this.ctx.lineWidth = 2;
+    this.ctx.beginPath();
+    this.ctx.arc(player.x - dx * 11, player.y - dy * 11, 9, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.stroke();
     this.ctx.fillStyle = CONFIG.PLAYER_COLOR;
-    this.ctx.strokeStyle = '#922B21';
-    this.ctx.lineWidth = 3;
+    this.ctx.strokeStyle = '#4A150E';
+    this.ctx.lineWidth = 4;
     this.ctx.beginPath();
     this.ctx.arc(player.x, player.y, 15, 0, Math.PI * 2);
     this.ctx.fill();
@@ -288,6 +344,13 @@ export class Renderer {
     this.ctx.fillStyle = '#F5CBA7';
     this.ctx.beginPath();
     this.ctx.arc(player.x + dx * 5, player.y + dy * 5, 8, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.fillStyle = '#3E2723';
+    this.ctx.beginPath();
+    this.ctx.moveTo(player.x + dx * 25, player.y + dy * 25);
+    this.ctx.lineTo(player.x + dx * 14 - dy * 6, player.y + dy * 14 + dx * 6);
+    this.ctx.lineTo(player.x + dx * 14 + dy * 6, player.y + dy * 14 - dx * 6);
+    this.ctx.closePath();
     this.ctx.fill();
     if (player.carriedTorch) {
       const x = player.x + dx * 34;
@@ -298,18 +361,11 @@ export class Renderer {
       this.ctx.moveTo(player.x + dx * 12, player.y + dy * 12);
       this.ctx.lineTo(x, y);
       this.ctx.stroke();
-      const gradient = this.ctx.createRadialGradient(x, y, 1, x, y, 14);
-      gradient.addColorStop(0, '#FFF176');
-      gradient.addColorStop(.45, '#FFB300');
-      gradient.addColorStop(1, 'rgba(255,82,0,0)');
-      this.ctx.fillStyle = gradient;
-      this.ctx.beginPath();
-      this.ctx.arc(x, y, 14, 0, Math.PI * 2);
-      this.ctx.fill();
+      this.flame(x, y, 14);
     }
     this.ctx.restore();
   }
-  drawLighting(world, player, time) {
+  drawLighting(world, player, time, wolves, game) {
     const phase = this.getTimeOfDay(time).phase;
     if (phase === 'day') return;
     if (phase === 'dusk' || phase === 'dawn') {
@@ -340,27 +396,89 @@ export class Renderer {
     }
     lightCtx.globalCompositeOperation = 'source-over';
     this.ctx.drawImage(this.lightCanvas, 0, 0);
+    if (phase === 'dusk' || phase === 'dawn') {
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.55;
+    }
+    const moonX = CONFIG.WIDTH - 300;
+    const moonY = 84;
+    const moonGlow = this.ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, 48);
+    moonGlow.addColorStop(0, 'rgba(216,228,255,0.20)');
+    moonGlow.addColorStop(1, 'rgba(216,228,255,0)');
+    this.ctx.fillStyle = moonGlow;
+    this.ctx.beginPath();
+    this.ctx.arc(moonX, moonY, 48, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.fillStyle = '#E8EDF5';
+    this.ctx.beginPath();
+    this.ctx.arc(moonX, moonY, 26, 0, Math.PI * 2);
+    this.ctx.fill();
+    const daysSurvived = game?.daysSurvived ?? 0;
+    if (daysSurvived === 0 || daysSurvived === 1) {
+      this.ctx.fillStyle = '#0B1120';
+      this.ctx.beginPath();
+      this.ctx.arc(moonX + (daysSurvived === 0 ? 13 : 15), moonY + (daysSurvived === 0 ? -5 : 0), daysSurvived === 0 ? 23 : 24, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
+    if (phase === 'dusk' || phase === 'dawn') this.ctx.restore();
+
+    if (phase === 'night') {
+      for (let i = 0; i < 14; i++) {
+        const t = this.frame * 0.011 + i * 2.399;
+        const ox = Math.sin(t * 0.9 + i) * 185 + Math.sin(t * 2.3) * 24;
+        const oy = Math.cos(t * 0.7 + i * 1.7) * 135 + Math.cos(t * 1.9) * 18;
+        const sx = player.x - this.cameraX + ox;
+        const sy = player.y - this.cameraY + oy - 12;
+        const flicker = 0.4 + 0.3 * Math.sin(this.frame * 0.15 + i * 1.3);
+        this.ctx.fillStyle = `rgba(255,236,160,${flicker * 0.35})`;
+        this.ctx.beginPath();
+        this.ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+        this.ctx.fill();
+        this.ctx.fillStyle = `rgba(255,244,190,${Math.min(1, flicker + 0.3)})`;
+        this.ctx.beginPath();
+        this.ctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
+      for (const wolf of (wolves?.wolves || [])) {
+        const wx = wolf.x - this.cameraX;
+        const wy = wolf.y - this.cameraY;
+        if (lightSources.some(light => Math.hypot(wx - light.x, wy - light.y) < light.r)) continue;
+        const h = wolf.heading ?? Math.PI;
+        const hx = wx + Math.cos(h) * 21;
+        const hy = wy + Math.sin(h) * 21;
+        const px = -Math.sin(h);
+        const py = Math.cos(h);
+        for (const side of [-1, 1]) {
+          const ex = hx + px * 5 * side + Math.cos(h) * 3;
+          const ey = hy + py * 5 * side + Math.sin(h) * 3;
+          this.ctx.fillStyle = 'rgba(255,64,40,0.22)';
+          this.ctx.beginPath();
+          this.ctx.arc(ex, ey, 4.5, 0, Math.PI * 2);
+          this.ctx.fill();
+          this.ctx.fillStyle = 'rgba(255,84,60,0.95)';
+          this.ctx.beginPath();
+          this.ctx.arc(ex, ey, 2.2, 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+      }
+    }
   }
   drawHUD(player, time, wolves, game) {
     const phase = this.getTimeOfDay(time).phase;
-    this.ctx.fillStyle = 'rgba(7,12,18,.82)';
-    this.ctx.fillRect(10, 10, 220, 145);
-    this.ctx.strokeStyle = '#7B8791';
-    this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(10, 10, 220, 145);
+    this.panel(10, 10, 220, 145);
     this.ctx.font = 'bold 14px monospace';
     for (const [y, value, max, color, label] of [
       [20, player.health, CONFIG.MAX_HEALTH, '#E74C3C', 'Health'],
       [50, player.hunger, CONFIG.MAX_HUNGER, '#F39C12', 'Hunger']
     ]) {
-      this.ctx.fillStyle = '#27313A';
+      this.ctx.fillStyle = '#1E150D';
       this.ctx.fillRect(20, y, 190, 20);
       this.ctx.fillStyle = color;
       this.ctx.fillRect(20, y, value / max * 190, 20);
       this.ctx.fillStyle = '#FFF';
       this.ctx.fillText(`${label}: ${Math.floor(value)}`, 25, y + 15);
     }
-    this.ctx.fillStyle = '#27313A';
+    this.ctx.fillStyle = '#1E150D';
     this.ctx.fillRect(20, 80, 190, 9);
     this.ctx.fillStyle = phase === 'day' ? '#F1C40F' : '#5DADE2';
     this.ctx.fillRect(20, 80, time * 190, 9);
@@ -373,10 +491,7 @@ export class Renderer {
     this.ctx.fillStyle = '#FFF';
     this.ctx.fillText(`Survive ${game?.nightsTarget ?? 3} nights`, 20, 143);
 
-    this.ctx.fillStyle = 'rgba(7,12,18,.82)';
-    this.ctx.fillRect(CONFIG.WIDTH - 220, 10, 210, 105);
-    this.ctx.strokeStyle = '#7B8791';
-    this.ctx.strokeRect(CONFIG.WIDTH - 220, 10, 210, 105);
+    this.panel(CONFIG.WIDTH - 220, 10, 210, 105);
     this.ctx.fillStyle = '#FFF';
     this.ctx.font = 'bold 14px monospace';
     this.ctx.fillText('INVENTORY', CONFIG.WIDTH - 205, 31);
@@ -387,15 +502,13 @@ export class Renderer {
         CONFIG.WIDTH - 205, 53 + i * 16
       )
     );
-    this.ctx.fillStyle = 'rgba(7,12,18,.82)';
-    this.ctx.fillRect(10, CONFIG.HEIGHT - 48, 155, 38);
+    this.panel(10, CONFIG.HEIGHT - 48, 155, 38);
     this.ctx.fillStyle = '#FFF';
     this.ctx.font = 'bold 14px monospace';
     this.ctx.fillText(`Wolves: ${wolves?.wolves?.length || 0}`, 22, CONFIG.HEIGHT - 24);
 
     if (this.showControls) {
-      this.ctx.fillStyle = 'rgba(7,12,18,.82)';
-      this.ctx.fillRect(CONFIG.WIDTH / 2 - 285, CONFIG.HEIGHT - 91, 570, 81);
+      this.panel(CONFIG.WIDTH / 2 - 285, CONFIG.HEIGHT - 91, 570, 81);
       this.ctx.fillStyle = '#FFF';
       this.ctx.font = '12px monospace';
       this.ctx.textAlign = 'center';
@@ -403,7 +516,7 @@ export class Renderer {
         'WASD/Arrows: Move  |  E: Gather  |  Space: Attack  |  Q: Eat Berries',
         CONFIG.WIDTH / 2, CONFIG.HEIGHT - 69
       );
-      this.ctx.fillText('1: Campfire  |  2: Torch  |  3: Wall', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 48);
+      this.ctx.fillText('1: Campfire  |  2: Torch  |  3: Wall  |  4: Spike Trap', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 48);
       this.ctx.fillText('R: Restart  |  I: Toggle Help', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 27);
       this.ctx.textAlign = 'left';
     }

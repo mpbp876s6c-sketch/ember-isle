@@ -61,6 +61,7 @@ class Game {
       this.isShot = true;
       this.renderer.gameState = 'playing';
       this.renderer.snapCamera(player);
+      this.renderer.showControls = false;
     } else {
       // Normal game setup
       this.world = new World();
@@ -192,6 +193,13 @@ class Game {
         this.announce(`Built a wall. ${this.inventoryText()}.`);
       }
     }
+
+    if (this.input.isKeyJustPressed('4')) {
+      if (this.player.craft('TRAP', this.world)) {
+        this.audio.play('craft');
+        this.announce(`Set a spike trap. ${this.inventoryText()}.`);
+      }
+    }
     
     if (this.input.isKeyJustPressed('q')) {
       if (this.player.eatBerry()) {
@@ -250,7 +258,7 @@ class Game {
   render() {
     this.renderer.drawWorld(this.world, this.time, this.wolves);
     this.renderer.drawPlayer(this.player);
-    this.renderer.drawLighting(this.world, this.player, this.time);
+    this.renderer.drawLighting(this.world, this.player, this.time, this.wolves, this);
     this.renderer.drawHUD(this.player, this.time, this.wolves, this);
 
     const announcement = this.announcer.next();
