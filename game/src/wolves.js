@@ -66,6 +66,8 @@ export class Wolves {
       wolf.heading = Math.atan2(wolf.vy, wolf.vx);
       wolf.x += wolf.vx;
       wolf.y += wolf.vy;
+      wolf.x = Math.max(CONFIG.WOLF_SIZE / 2, Math.min(CONFIG.WORLD_SIZE - CONFIG.WOLF_SIZE / 2, wolf.x));
+      wolf.y = Math.max(CONFIG.WOLF_SIZE / 2, Math.min(CONFIG.WORLD_SIZE - CONFIG.WOLF_SIZE / 2, wolf.y));
       return;
     }
 

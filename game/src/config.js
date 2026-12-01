@@ -11,17 +11,12 @@ export const CONFIG = {
   SEED: 12345,
   
   // Day/Night cycle (90 seconds total)
-  DAY_LENGTH: 5400, // frames at 60 FPS
   DAY_DURATION: 0.35, // portion of cycle that is day
   DUSK_DURATION: 0.075, // portion of cycle that is dusk
   NIGHT_DURATION: 0.45, // portion of cycle that is night
   DAWN_DURATION: 0.125, // portion of cycle that is dawn
   
   // Colors
-  DAY_SKY: '#87CEEB',
-  DUSK_SKY: '#FFA07A',
-  NIGHT_SKY: '#0A0E1A',
-  DAWN_SKY: '#FFB347',
   SAND_COLOR: '#F4D03F',
   GRASS_COLOR: '#2ECC71',
   WATER_COLOR: '#3498DB',
@@ -39,12 +34,13 @@ export const CONFIG = {
   MAX_HUNGER: 100,
   HUNGER_DRAIN_RATE: 0.02, // per frame
   HEALTH_DRAIN_RATE: 0.1, // when hunger is 0
-  BERRY_HEAL: 25,
+  BERRY_HUNGER: 25,
+  BERRY_HEALTH: 5,
   
   // Wolves
   WOLF_SIZE: 28,
   WOLF_SPEED: 2.5,
-  WOLF_COLOR: '#34495E',
+  WOLF_COLOR: '#2E4053',
   WOLF_SPAWN_CHANCE: 0.005, // per frame at night
   MAX_WOLVES: 8,
   WOLF_DAMAGE: 10,
@@ -72,9 +68,6 @@ export const CONFIG = {
   // Torch
   TORCH_LIGHT_RADIUS: 120,
   TORCH_FUEL_TIME: 3000,
-  
-  // Inventory
-  INVENTORY_SLOTS: 4,
   
   // Audio
   AUDIO_VOLUME: 0.3

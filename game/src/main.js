@@ -22,6 +22,7 @@ class Game {
     
     this.time = 0; // 0-1 through day/night cycle
     this.frameCount = 0;
+    this.nextAmbientStep = 0;
     this.lastTime = 0;
     this.accumulator = 0;
     this.fixedStep = 1000 / 60;
@@ -29,6 +30,9 @@ class Game {
     this.nightsTarget = 3;
     this.running = true;
     this.isShot = false;
+    this.statusEl = document.getElementById('status');
+    this.lastPhase = null;
+    this.lastState = null;
     
     this.setupFromURL();
     this.init();
@@ -185,8 +189,9 @@ class Game {
     this.renderer.updateCamera(this.player);
     
     // Play night ambient sounds occasionally
-    if (isNight && Math.random() < 0.01) {
+    if (isNight && this.frameCount >= this.nextAmbientStep && Math.random() < 0.01) {
       this.audio.playNightAmbient();
+      this.nextAmbientStep = this.frameCount + 300;
     }
 
     if (this.player.isDead) {
@@ -203,6 +208,7 @@ class Game {
     this.wolves = new Wolves();
     this.time = 0.25;
     this.frameCount = 0;
+    this.nextAmbientStep = 0;
     this.daysSurvived = 0;
     this.renderer.gameState = 'playing';
   }
@@ -212,6 +218,23 @@ class Game {
     this.renderer.drawPlayer(this.player);
     this.renderer.drawLighting(this.world, this.player, this.time);
     this.renderer.drawHUD(this.player, this.time, this.wolves, this);
+
+    const phase = this.renderer.getTimeOfDay(this.time).phase;
+    const state = this.renderer.gameState;
+    if (phase !== this.lastPhase || state !== this.lastState) {
+      if (state === 'title') {
+        this.statusEl.textContent = 'Ember Isle. Press space to start.';
+      } else if (state === 'gameover') {
+        this.statusEl.textContent = 'Game over. Press R to restart.';
+      } else if (state === 'victory') {
+        this.statusEl.textContent = 'Victory. You survived 3 nights.';
+      } else {
+        const capitalizedPhase = phase[0].toUpperCase() + phase.slice(1);
+        this.statusEl.textContent = `${capitalizedPhase}, day ${this.daysSurvived + 1}`;
+      }
+      this.lastPhase = phase;
+      this.lastState = state;
+    }
   }
 }
 

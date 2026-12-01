@@ -18,6 +18,7 @@ export class Player {
     };
     this.carriedTorch = null;
     this.attackCooldown = 0;
+    this.swingCooldown = 0;
     this.eatCooldown = 0;
     this.facing = 'down';
     this.isDead = false;
@@ -98,6 +99,9 @@ export class Player {
     if (this.attackCooldown > 0) {
       this.attackCooldown--;
     }
+    if (this.swingCooldown > 0) {
+      this.swingCooldown--;
+    }
     if (this.eatCooldown > 0) {
       this.eatCooldown--;
     }
@@ -129,8 +133,8 @@ export class Player {
   eatBerry() {
     if (this.eatCooldown > 0 || this.inventory.berries <= 0 || this.isDead) return false;
     this.inventory.berries--;
-    this.hunger = Math.min(CONFIG.MAX_HUNGER, this.hunger + 25);
-    this.health = Math.min(CONFIG.MAX_HEALTH, this.health + 5);
+    this.hunger = Math.min(CONFIG.MAX_HUNGER, this.hunger + CONFIG.BERRY_HUNGER);
+    this.health = Math.min(CONFIG.MAX_HEALTH, this.health + CONFIG.BERRY_HEALTH);
     this.eatCooldown = 15;
     return true;
   }
@@ -165,11 +169,6 @@ export class Player {
         this.inventory.stone >= (costs.stone || 0) &&
         this.inventory.fibre >= (costs.fibre || 0)) {
       
-      // Deduct resources
-      this.inventory.wood -= costs.wood;
-      this.inventory.stone -= (costs.stone || 0);
-      this.inventory.fibre -= (costs.fibre || 0);
-      
       const directions = {
         up: { x: 0, y: -1 },
         down: { x: 0, y: 1 },
@@ -180,15 +179,41 @@ export class Player {
       let placementDistance = 56;
       let placementX = this.x + direction.x * placementDistance;
       let placementY = this.y + direction.y * placementDistance;
-      const overlapsPlayer = (size) => Math.hypot(placementX - this.x, placementY - this.y) < CONFIG.PLAYER_SIZE / 2 + size / 2;
+
+      if (type !== 'TORCH') {
+        const isPlacementValid = () => {
+          if (placementX < 48 || placementX > CONFIG.WORLD_SIZE - 48 ||
+              placementY < 48 || placementY > CONFIG.WORLD_SIZE - 48) {
+            return false;
+          }
+          if (world.walls.some(wall => Math.hypot(placementX - wall.x, placementY - wall.y) < 52)) {
+            return false;
+          }
+          if (world.campfires.some(campfire => Math.hypot(placementX - campfire.x, placementY - campfire.y) < 48)) {
+            return false;
+          }
+          return !world.resources.some(resource =>
+            Math.hypot(placementX - resource.x, placementY - resource.y) < resource.size / 2 + 24
+          );
+        };
+
+        let nudges = 0;
+        while (!isPlacementValid() && nudges < 4) {
+          placementDistance += 10;
+          placementX = this.x + direction.x * placementDistance;
+          placementY = this.y + direction.y * placementDistance;
+          nudges++;
+        }
+        if (!isPlacementValid()) return false;
+      }
+
+      // Deduct resources only after finding a valid placement point.
+      this.inventory.wood -= costs.wood;
+      this.inventory.stone -= (costs.stone || 0);
+      this.inventory.fibre -= (costs.fibre || 0);
 
       switch (type) {
         case 'CAMPFIRE':
-          while (overlapsPlayer(CONFIG.CAMPFIRE_SIZE)) {
-            placementDistance += 8;
-            placementX = this.x + direction.x * placementDistance;
-            placementY = this.y + direction.y * placementDistance;
-          }
           world.addCampfire(placementX, placementY);
           break;
         case 'TORCH':
@@ -202,11 +227,6 @@ export class Player {
           this.carriedTorch = torch;
           break;
         case 'WALL':
-          while (overlapsPlayer(CONFIG.TILE_SIZE)) {
-            placementDistance += 8;
-            placementX = this.x + direction.x * placementDistance;
-            placementY = this.y + direction.y * placementDistance;
-          }
           world.addWall(placementX, placementY);
           break;
       }
@@ -216,6 +236,8 @@ export class Player {
   }
   
   attack(wolves) {
+    if (this.swingCooldown > 0) return false;
+
     for (let i = wolves.length - 1; i >= 0; i--) {
       const wolf = wolves[i];
       const dx = wolf.x - this.x;
@@ -224,6 +246,7 @@ export class Player {
       
       if (distance < CONFIG.PLAYER_SIZE + CONFIG.WOLF_SIZE) {
         wolves.splice(i, 1);
+        this.swingCooldown = 18;
         return true;
       }
     }
@@ -238,6 +261,7 @@ export class Player {
     this.inventory = { wood: 0, stone: 0, berries: 0, fibre: 0 };
     this.carriedTorch = null;
     this.attackCooldown = 0;
+    this.swingCooldown = 0;
     this.eatCooldown = 0;
     this.facing = 'down';
     this.isDead = false;
