@@ -2,6 +2,16 @@
 
 import { CONFIG } from './config.js';
 
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return function rand() {
+    state = (state + 0x6D2B79F5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export class World {
   constructor(seed = CONFIG.SEED) {
     this.seed = seed;
@@ -9,19 +19,12 @@ export class World {
     this.campfires = [];
     this.walls = [];
     this.torches = [];
+    this.decorations = [];
     this.generate();
   }
   
   generate() {
-    // Seeded PRNG (mulberry32), uniform in [0, 1); call order is fixed,
-    // so the layout is deterministic for a given seed.
-    let prngState = this.seed >>> 0;
-    const rand = () => {
-      prngState = (prngState + 0x6D2B79F5) | 0;
-      let t = Math.imul(prngState ^ (prngState >>> 15), 1 | prngState);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const rand = mulberry32(this.seed);
     
     // Generate island shape (circle)
     const centerX = CONFIG.WORLD_SIZE / 2;
@@ -87,6 +90,25 @@ export class World {
           x, y,
           size: 25 + rand() * 10,
           resources: 2
+        });
+      }
+    }
+
+    // Decorations intentionally come after resources so their random calls do
+    // not alter the established resource layout for a seed.
+    for (const [type, count, minSize, sizeRange] of [
+      ['tuft', 130, 5, 5],
+      ['flower', 36, 3, 3],
+      ['pebble', 44, 3, 5]
+    ]) {
+      for (let i = 0; i < count; i++) {
+        const angle = rand() * Math.PI * 2;
+        const radius = Math.sqrt(rand()) * islandRadius * 0.97;
+        this.decorations.push({
+          type,
+          x: centerX + Math.cos(angle) * radius,
+          y: centerY + Math.sin(angle) * radius,
+          size: minSize + rand() * sizeRange
         });
       }
     }

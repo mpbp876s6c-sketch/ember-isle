@@ -2,22 +2,22 @@
   "shots": [
     {
       "name": "day",
-      "description": "Midday, player gathering wood near trees",
+      "description": "Daylight camp with walls and a distant wolf",
       "url": "http://localhost:8080/?shot=day&seed=1"
     },
     {
       "name": "craft",
-      "description": "Dusk, campfire built, inventory open",
+      "description": "Dusk, camp built, torch carried",
       "url": "http://localhost:8080/?shot=craft&seed=1"
     },
     {
       "name": "night",
-      "description": "Night, wolves approaching, campfire lit",
+      "description": "Night siege, three wolves circle the firelight",
       "url": "http://localhost:8080/?shot=night&seed=1"
     },
     {
       "name": "dawn",
-      "description": "Morning after surviving the night",
+      "description": "Dawn at a shoreline camp with fading embers",
       "url": "http://localhost:8080/?shot=dawn&seed=1"
     }
   ]

@@ -28,6 +28,7 @@ class Game {
     this.daysSurvived = 0;
     this.nightsTarget = 3;
     this.running = true;
+    this.isShot = false;
     
     this.setupFromURL();
     this.init();
@@ -50,6 +51,7 @@ class Game {
       this.player = player;
       this.wolves = wolves;
       this.time = time;
+      this.isShot = true;
       this.renderer.gameState = 'playing';
       this.renderer.snapCamera(player);
     } else {
@@ -99,6 +101,10 @@ class Game {
   }
   
   update(deltaTime) {
+    if (this.isShot) {
+      this.input.update();
+      return;
+    }
     if (this.input.isKeyJustPressed('r')) {
       this.resetRun();
       this.input.update();
@@ -204,9 +210,8 @@ class Game {
   render() {
     this.renderer.drawWorld(this.world, this.time, this.wolves);
     this.renderer.drawPlayer(this.player);
-    
-    // Draw wolves from the wolves instance
-    this.renderer.drawHUD(this.player, this.time, this.wolves);
+    this.renderer.drawLighting(this.world, this.player, this.time);
+    this.renderer.drawHUD(this.player, this.time, this.wolves, this);
   }
 }
 

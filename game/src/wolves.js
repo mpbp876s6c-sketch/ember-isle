@@ -46,7 +46,8 @@ export class Wolves {
       vy: 0,
       targetX: player.x,
       targetY: player.y,
-      fleeTimer: 0
+      fleeTimer: 0,
+      heading: Math.PI
     });
   }
   
@@ -62,6 +63,7 @@ export class Wolves {
       const safeDistance = distance < 0.001 ? 1 : distance;
       wolf.vx = (dx / safeDistance) * CONFIG.WOLF_SPEED;
       wolf.vy = (dy / safeDistance) * CONFIG.WOLF_SPEED;
+      wolf.heading = Math.atan2(wolf.vy, wolf.vx);
       wolf.x += wolf.vx;
       wolf.y += wolf.vy;
       return;
@@ -156,6 +158,9 @@ export class Wolves {
     // Update position
     wolf.x += wolf.vx;
     wolf.y += wolf.vy;
+    if (Math.hypot(wolf.vx, wolf.vy) > 0.01) {
+      wolf.heading = Math.atan2(wolf.vy, wolf.vx);
+    }
     
     // Keep within world bounds
     wolf.x = Math.max(CONFIG.WOLF_SIZE / 2, Math.min(CONFIG.WORLD_SIZE - CONFIG.WOLF_SIZE / 2, wolf.x));
