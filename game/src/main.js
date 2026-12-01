@@ -8,6 +8,7 @@ import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { AudioSystem } from './audio.js';
 import { setupShot } from './shots.js';
+import { Announcer } from './announce.js';
 
 class Game {
   constructor() {
@@ -33,7 +34,7 @@ class Game {
     this.statusEl = document.getElementById('status');
     this.lastPhase = null;
     this.lastState = null;
-    this.pendingAnnouncement = null;
+    this.announcer = new Announcer();
     this.starvingWarned = false;
     
     this.setupFromURL();
@@ -234,7 +235,7 @@ class Game {
   }
 
   announce(message) {
-    this.pendingAnnouncement = message;
+    this.announcer.push(message);
   }
 
   vitalsText() {
@@ -252,11 +253,11 @@ class Game {
     this.renderer.drawLighting(this.world, this.player, this.time);
     this.renderer.drawHUD(this.player, this.time, this.wolves, this);
 
+    const announcement = this.announcer.next();
     const phase = this.renderer.getTimeOfDay(this.time).phase;
     const state = this.renderer.gameState;
-    if (this.pendingAnnouncement) {
-      this.statusEl.textContent = this.pendingAnnouncement;
-      this.pendingAnnouncement = null;
+    if (announcement !== null) {
+      this.statusEl.textContent = announcement;
     } else if (phase !== this.lastPhase || state !== this.lastState) {
       if (state === 'title') {
         this.statusEl.textContent = 'Ember Isle. Press space to start.';

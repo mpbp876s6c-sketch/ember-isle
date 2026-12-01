@@ -72,7 +72,7 @@ export class Wolves {
     }
 
     // Check if wolf is scared of light
-    // Fear radius is the light radius itself: wolves turn back at the edge of the lit circle the player sees.
+    // Fear radius is the lit core the player sees: light.radius scaled by the same fuel factor the renderer uses (flicker aside).
     let scared = false;
     let scaredDirectionX = 0;
     let scaredDirectionY = 0;
@@ -81,11 +81,12 @@ export class Wolves {
       const dx = wolf.x - light.x;
       const dy = wolf.y - light.y;
       const distance = Math.sqrt(dx * dx + dy * dy);
+      const fearRadius = light.radius * (0.7 + 0.3 * light.intensity);
       
-      if (distance < light.radius) {
+      if (distance < fearRadius) {
         scared = true;
         // Move away from light
-        const strength = (light.radius - distance) / light.radius;
+        const strength = (fearRadius - distance) / fearRadius;
         if (distance < 0.001) {
           scaredDirectionX += strength;
         } else {

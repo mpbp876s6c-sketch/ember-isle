@@ -10,6 +10,7 @@ import { Player } from '../game/src/player.js';
 import { Wolves } from '../game/src/wolves.js';
 import { CONFIG } from '../game/src/config.js';
 import { setupShot } from '../game/src/shots.js';
+import { Announcer } from '../game/src/announce.js';
 
 let pass = 0, fail = 0;
 const check = (name, cond) => { if (cond) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name); } };
@@ -149,6 +150,28 @@ packOut.wolves.push({ x: firePlayer.x + 240, y: firePlayer.y, vx: 0, vy: 0, targ
 const outWolf = packOut.wolves[0];
 for (let i = 0; i < 10; i++) packOut.update(firePlayer, fireWorld, true, 0.6);
 check('wolf outside light radius closes on the player', Math.hypot(outWolf.x - firePlayer.x, outWolf.y - firePlayer.y) < 240);
+
+const edgePack = new Wolves();
+edgePack.wolves.push({ x: firePlayer.x + 190, y: firePlayer.y, vx: 0, vy: 0, targetX: firePlayer.x, targetY: firePlayer.y, fleeTimer: 0, heading: Math.PI });
+const edgeWolf = edgePack.wolves[0];
+for (let i = 0; i < 10; i++) edgePack.update(firePlayer, fireWorld, true, 0.6);
+check('wolf just inside the light radius still flees', Math.hypot(edgeWolf.x - firePlayer.x, edgeWolf.y - firePlayer.y) > 190);
+const dyingWorld = new World(12); const dyingPlayer = new Player();
+dyingWorld.addCampfire(dyingPlayer.x, dyingPlayer.y);
+dyingWorld.campfires[0].fuel = 1;
+const dyingPack = new Wolves();
+dyingPack.wolves.push({ x: dyingPlayer.x + 170, y: dyingPlayer.y, vx: 0, vy: 0, targetX: dyingPlayer.x, targetY: dyingPlayer.y, fleeTimer: 0, heading: Math.PI });
+const dyingWolf = dyingPack.wolves[0];
+for (let i = 0; i < 10; i++) dyingPack.update(dyingPlayer, dyingWorld, true, 0.6);
+check('wolf closes on a dying fire from outside its shrunken light', Math.hypot(dyingWolf.x - dyingPlayer.x, dyingWolf.y - dyingPlayer.y) < 170);
+
+// 15. Announcement queue: messages are delivered in order, none overwritten
+const ann = new Announcer();
+ann.push('first'); ann.push('second');
+check('announcements are delivered in order', ann.next() === 'first' && ann.next() === 'second' && ann.next() === null);
+const annCap = new Announcer();
+for (let i = 0; i < 6; i++) annCap.push('m' + i);
+check('announcement backlog is capped, oldest dropped', annCap.size === 3 && annCap.next() === 'm3');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
